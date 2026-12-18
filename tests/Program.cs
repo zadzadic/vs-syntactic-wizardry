@@ -165,6 +165,18 @@ var missileSpell=new Spell{Name="missile",Cells=new(){new(){Row=0,Id="missile"},
 var missileWorld=new Fake();Check(engine.Execute(missileWorld,missileSpell,root)==1&&missileWorld.Amount==0&&missileWorld.Pending.Count==1,"Missile launches without applying its effects early");
 missileSpell.Cells[1].Settings["potence"]=10;missileWorld.Pending[0](DeliveryRules.Entity(new Vector3(3,0,0),Vector3.UnitX,1));Check(missileWorld.Amount==1&&missileWorld.DeliveredHits==1,"Missile impact executes a frozen continuation");
 var missilePreview=new Fake();engine.Execute(missilePreview,missileSpell,root,applyEffects:false);Check(missilePreview.Pending.Count==0&&missilePreview.Amount==0,"Missile preview never spawns or damages");
+var chainSpell=new Spell{Name="chain",Cells=new(){new(){Row=0,Id="chain",Settings=new(){{"potence",3}}},new(){Row=1,Id="damage",Settings=new(){{"potence",2}}}}};
+Check(reg["chain"].Kind==ComponentKind.Shape&&reg["chain"].Value(new Cell{Id="chain"},"potence")==1&&reg["chain"].Cost(new Cell{Id="chain",Settings=new(){{"potence",3}}})==9,"Chain has potence 1..10 and costs per potence");
+Check(engine.Validate(chainSpell)==null&&engine.Decode(Engine.Encode(chainSpell)).Cells.Count==2,"Chain spell validates and serializes");
+Check(DeliveryRules.IsDelivery("chain"),"Chain is an explicit delivery");
+var chainPreview=new Fake();engine.Execute(chainPreview,chainSpell,root,applyEffects:false);Check(chainPreview.ChainCalls==0&&chainPreview.Amount==0,"Chain preview never launches or damages");
+var chainWorld=new Fake();Check(engine.Execute(chainWorld,chainSpell,root)==1&&chainWorld.ChainCalls==1&&chainWorld.Amount==0&&chainWorld.ChainPotence==3&&chainWorld.ChainSpell!=null&&chainWorld.ChainHit!=null,"Chain cast launches a frozen delivery");
+chainWorld.ChainHit!(DeliveryRules.Entity(new Vector3(4,0,0),Vector3.UnitX,1));Check(chainWorld.Amount==2,"Chain impact applies its stored continuation");
+var chainOrigin=Vector3.Zero;
+Check(ChainRules.Choose(chainOrigin,new[]{new ChainCandidate(1,new Vector3(1,0,0)),new ChainCandidate(2,new Vector3(4,0,0))},new HashSet<long>{1})?.Id==2,"Chain prioritizes creatures it has not struck first");
+Check(ChainRules.Choose(chainOrigin,new[]{new ChainCandidate(1,new Vector3(4,0,0)),new ChainCandidate(2,new Vector3(2,0,0))},new HashSet<long>())?.Id==2,"Chain chooses the nearest eligible target");
+Check(ChainRules.Choose(chainOrigin,new[]{new ChainCandidate(1,new Vector3(6,0,0))},new HashSet<long>())==null,"Chain ignores targets beyond five metres");
+Check(ChainRules.ExtraTargets(4)==4,"Chain potence determines extra targets");
 var persistentMissile=new Spell{Name="missile field",Cells=new(){new(){Row=0,Id="missile"},new(){Row=0,Column=1,Id="duration",Settings=new(){{"duration",2}}},new(){Row=1,Id="sphere"},new(){Row=2,Id="gravity"}}};var deliveredWorld=new Fake();engine.Execute(deliveredWorld,persistentMissile,root);Check(deliveredWorld.Queue.Count==0,"Duration starts at impact, not while projectile travels");deliveredWorld.Pending[0](DeliveryRules.Entity(new Vector3(3,0,0),Vector3.UnitX,1));Check(deliveredWorld.Queue.Count==1&&deliveredWorld.Durations.Single()==2000&&deliveredWorld.DeliveredVoxels==7&&!deliveredWorld.SupportCaster,"Missile impact delivers exact area, inherited Duration, and selected recipients");
 var runeSpell=new Spell{Name="rune",Cells=new(){new(){Row=0,Id="rune"},new(){Row=1,Id="damage",Settings=new(){{"potence",3}}}}};
 Check(reg["rune"].Kind==ComponentKind.Shape&&reg["rune"].Properties.Count==0&&reg["rune"].Cost(new Cell{Id="rune"})==3&&RuneRules.Range==30,"Rune has no settings, costs 3 and has a 30-metre range");
@@ -207,6 +219,9 @@ class Fake:ISpellWorld {
  public bool TouchContact=true;public List<Action<ShapeResolution>> Pending=new();public int DeliveredHits,DeliveredVoxels;
  public ShapeResolution? Touch(ShapeResolution p,TargetMode mode)=>TouchContact&&!Miss?p with {DirectEntity=1}:null;
  public bool LaunchMissile(SyntacticWizardry.Core.ExecutionContext context,Action<ShapeResolution> impact){Pending.Add(impact);return true;}
+ public int ChainCalls,ChainPotence;public bool ChainInward;public Spell? ChainSpell;public Action<ShapeResolution>? ChainHit;
+ public ShapeResolution? ChainPreview(ShapeResolution p,bool inward)=>Miss?null:p with{DirectEntity=1};
+ public bool LaunchChain(SyntacticWizardry.Core.ExecutionContext context,int potence,bool inward,Action<ShapeResolution> impact){ChainCalls++;ChainPotence=potence;ChainInward=inward;ChainSpell=context.Spell;ChainHit=impact;return true;}
  public int RunePlacements;public SyntacticWizardry.Core.ExecutionContext? PlacedContext;public ShapeResolution? PlacedPlacement;
  public ShapeResolution? RunePreview(ShapeResolution p)=>Miss?null:new ShapeResolution(new Vector3(0,1.5f,0),Vector3.UnitY,Vector3.UnitY,Vector3.UnitY,new HashSet<Voxel>{new(0,1,0)},null,VectorPolicy.SurfaceNormal);
  public bool PlaceRune(SyntacticWizardry.Core.ExecutionContext context,ShapeResolution placement){RunePlacements++;PlacedContext=context;PlacedPlacement=placement;return true;}

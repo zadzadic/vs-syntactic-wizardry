@@ -5,7 +5,7 @@ using Vintagestory.API.Common.Entities;
 using Vintagestory.API.MathTools;
 namespace SyntacticWizardry.Game;
 internal static class DeliveryTrace {
- internal static DeliveryHit? Trace(ICoreAPI api,IPlayer owner,ShapeResolution parent,TargetMode mode,float range,bool touch,bool inward){
+ internal static DeliveryHit? Trace(ICoreAPI api,IPlayer owner,ShapeResolution parent,TargetMode mode,float range,bool touch,bool inward,long ignoreEntity=0){
   var start=parent.Origin;var direction=SpatialGeometry.Unit(parent.Forward,Vector3.UnitZ);var end=start+direction*range;
   double dimensionOffset=owner.Entity.Pos.InternalY-owner.Entity.Pos.Y;
   BlockSelection? block=null;EntitySelection? unused=null;
@@ -21,7 +21,7 @@ internal static class DeliveryTrace {
   if(mode!=TargetMode.Blocks){
    var mid=(start+end)*.5f;float horizontal=Vector2.Distance(new(start.X,start.Z),new(end.X,end.Z))*.5f+4;
    foreach(var e in api.World.GetEntitiesAround(new Vec3d(mid.X,mid.Y+dimensionOffset,mid.Z),horizontal,Math.Abs(end.Y-start.Y)*.5f+32)){
-    if(e is not EntityAgent||!e.Alive||e.EntityId==owner.Entity.EntityId||e.Pos.Dimension!=owner.Entity.Pos.Dimension||!e.IsInteractable)continue;
+    if(e is not EntityAgent||!e.Alive||e.EntityId==owner.Entity.EntityId||e.EntityId==ignoreEntity||e.Pos.Dimension!=owner.Entity.Pos.Dimension||!e.IsInteractable)continue;
     var p=e.Pos;var b=e.SelectionBox??e.CollisionBox;if(b==null)continue;
     var distance=DeliveryRules.Intersect(start,direction,range,new MoveBox(p.X+b.X1,p.Y+b.Y1,p.Z+b.Z1,p.X+b.X2,p.Y+b.Y2,p.Z+b.Z2));
     if(distance==null||distance.Value>=best-1e-6)continue;

@@ -14,6 +14,8 @@ internal sealed class WorldAdapter(ICoreAPI api,IPlayer player,bool includeOwner
  public ShapeResolution? Touch(ShapeResolution parent,TargetMode mode)=>DeliveryTrace.Trace(api,player,Root(),mode,DeliveryRules.TouchReach,true,false)?.Resolution;
  public ShapeResolution? MissilePreview(ShapeResolution parent,bool inward)=>DeliveryTrace.Trace(api,player,parent,TargetMode.All,DeliveryRules.MissileRange,false,inward)?.Resolution;
  public bool LaunchMissile(SyntacticWizardry.Core.ExecutionContext context,Action<ShapeResolution> impact)=>api.ModLoader.GetModSystem<DeliveryRuntime>().Launch(player,context,impact);
+ public ShapeResolution? ChainPreview(ShapeResolution parent,bool inward)=>DeliveryTrace.Trace(api,player,parent,TargetMode.All,DeliveryRules.MissileRange,false,inward)?.Resolution;
+ public bool LaunchChain(SyntacticWizardry.Core.ExecutionContext context,int potence,bool inward,Action<ShapeResolution> impact)=>api.ModLoader.GetModSystem<DeliveryRuntime>().LaunchChain(player,context,potence,inward,impact);
  public ShapeResolution? RunePreview(ShapeResolution parent){
   var hit=Trace(parent,TargetMode.Blocks,false,RuneRules.Range,_=>false);
   if(hit==null||hit.SurfaceNormal is not Vector3 normal||normal.Y<=.5f)return null;
