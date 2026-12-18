@@ -15,7 +15,7 @@ public sealed class MissileDefinition:Definition {
 public sealed record DeliveryHit(ShapeResolution Resolution,Vector3 Point);
 public static class DeliveryRules {
  public const float TouchReach=2,MissileRange=16,MissileSpeed=30;
- public static bool IsDelivery(string id)=>id is "target" or "touch" or "missile";
+ public static bool IsDelivery(string id)=>id is "target" or "touch" or "missile" or "rune";
  public static ShapeResolution Entity(Vector3 point,Vector3 direction,long id)=>new(point,SpatialGeometry.Unit(direction,Vector3.UnitZ),Vector3.UnitY,null,new HashSet<Voxel>(),id);
  public static ShapeResolution Block(Vector3 point,Vector3 direction,Voxel cell,Vector3 outward,bool touch,bool inward){
   var normal=SpatialGeometry.Unit(outward,Vector3.UnitY);var forward=touch?SpatialGeometry.Unit(direction,Vector3.UnitZ):inward?-normal:normal;

@@ -6,7 +6,7 @@ using Vintagestory.API.MathTools;
 using Vintagestory.API.Server;
 using Vintagestory.GameContent;
 namespace SyntacticWizardry.Game;
-internal sealed class WorldAdapter(ICoreAPI api,IPlayer player):ISpellWorld {
+internal sealed class WorldAdapter(ICoreAPI api,IPlayer player,bool includeOwner=false):ISpellWorld {
  private EntityPlayer Owner=>player.Entity;
  private static Vector3 V(Vec3d p)=>new((float)p.X,(float)p.Y,(float)p.Z);
  public ShapeResolution Root(){var p=Owner.Pos.XYZ.Add(Owner.LocalEyePos);var end=Owner.Pos.GetViewVector();return new(V(p),new Vector3(end.X,end.Y,end.Z),Vector3.UnitY,null,new HashSet<Voxel>(),null);}
@@ -14,8 +14,15 @@ internal sealed class WorldAdapter(ICoreAPI api,IPlayer player):ISpellWorld {
  public ShapeResolution? Touch(ShapeResolution parent,TargetMode mode)=>DeliveryTrace.Trace(api,player,Root(),mode,DeliveryRules.TouchReach,true,false)?.Resolution;
  public ShapeResolution? MissilePreview(ShapeResolution parent,bool inward)=>DeliveryTrace.Trace(api,player,parent,TargetMode.All,DeliveryRules.MissileRange,false,inward)?.Resolution;
  public bool LaunchMissile(SyntacticWizardry.Core.ExecutionContext context,Action<ShapeResolution> impact)=>api.ModLoader.GetModSystem<DeliveryRuntime>().Launch(player,context,impact);
+ public ShapeResolution? RunePreview(ShapeResolution parent){
+  var hit=Trace(parent,TargetMode.Blocks,false,RuneRules.Range,_=>false);
+  if(hit==null||hit.SurfaceNormal is not Vector3 normal||normal.Y<=.5f)return null;
+  var cell=SpatialGeometry.CellAt(hit.Origin);
+  return hit with{Forward=normal,Up=Vector3.UnitY,SurfaceNormal=normal,Voxels=new HashSet<Voxel>{cell},DirectEntity=null,Policy=VectorPolicy.SurfaceNormal};
+ }
+ public bool PlaceRune(SyntacticWizardry.Core.ExecutionContext context,ShapeResolution placement)=>api.ModLoader.GetModSystem<RuneRuntime>().Place(player,context,placement);
  public void MissileImpact(Spell spell,IReadOnlySet<Voxel> voxels,int hits)=>api.ModLoader.GetModSystem<WizardryMod>().Delivered(player,spell,voxels,hits);
- public bool IsLiving(long id)=>api.World.GetEntityById(id) is EntityAgent e&&e.Alive&&e.EntityId!=Owner.EntityId;
+ public bool IsLiving(long id)=>api.World.GetEntityById(id) is EntityAgent e&&e.Alive&&(includeOwner||e.EntityId!=Owner.EntityId);
  public bool CanDamage(long id)=>IsLiving(id)&&CanAttack(api.World.GetEntityById(id));
  public bool CanMove(long id)=>CanDamage(id);
  public bool CanRestore(long id)=>IsLiving(id);

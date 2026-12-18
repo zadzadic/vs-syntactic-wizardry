@@ -166,6 +166,16 @@ var missileWorld=new Fake();Check(engine.Execute(missileWorld,missileSpell,root)
 missileSpell.Cells[1].Settings["potence"]=10;missileWorld.Pending[0](DeliveryRules.Entity(new Vector3(3,0,0),Vector3.UnitX,1));Check(missileWorld.Amount==1&&missileWorld.DeliveredHits==1,"Missile impact executes a frozen continuation");
 var missilePreview=new Fake();engine.Execute(missilePreview,missileSpell,root,applyEffects:false);Check(missilePreview.Pending.Count==0&&missilePreview.Amount==0,"Missile preview never spawns or damages");
 var persistentMissile=new Spell{Name="missile field",Cells=new(){new(){Row=0,Id="missile"},new(){Row=0,Column=1,Id="duration",Settings=new(){{"duration",2}}},new(){Row=1,Id="sphere"},new(){Row=2,Id="gravity"}}};var deliveredWorld=new Fake();engine.Execute(deliveredWorld,persistentMissile,root);Check(deliveredWorld.Queue.Count==0,"Duration starts at impact, not while projectile travels");deliveredWorld.Pending[0](DeliveryRules.Entity(new Vector3(3,0,0),Vector3.UnitX,1));Check(deliveredWorld.Queue.Count==1&&deliveredWorld.Durations.Single()==2000&&deliveredWorld.DeliveredVoxels==7&&!deliveredWorld.SupportCaster,"Missile impact delivers exact area, inherited Duration, and selected recipients");
+var runeSpell=new Spell{Name="rune",Cells=new(){new(){Row=0,Id="rune"},new(){Row=1,Id="damage",Settings=new(){{"potence",3}}}}};
+Check(reg["rune"].Kind==ComponentKind.Shape&&reg["rune"].Properties.Count==0&&reg["rune"].Cost(new Cell{Id="rune"})==3&&RuneRules.Range==30,"Rune has no settings, costs 3 and has a 30-metre range");
+Check(engine.Validate(runeSpell)==null&&engine.Decode(Engine.Encode(runeSpell)).Cells.Count==2,"Rune spell validates and serializes");
+Check(DeliveryRules.IsDelivery("rune"),"Rune is an explicit delivery shape");
+var runePreview=new Fake();engine.Execute(runePreview,runeSpell,root,applyEffects:false);Check(runePreview.RunePlacements==0&&runePreview.Amount==0,"Rune preview never places a rune or applies effects");
+var runeWorld=new Fake();Check(engine.Execute(runeWorld,runeSpell,root)==1&&runeWorld.RunePlacements==1&&runeWorld.Amount==0&&runeWorld.PlacedContext!=null&&runeWorld.PlacedPlacement!=null,"Rune cast places its effects without applying them immediately");
+Check(runeWorld.PlacedContext!.Spell.Name=="rune"&&runeWorld.PlacedPlacement!.Voxels.Count==1,"Rune stores the frozen spell and placement cell");
+var frozenRune=runeWorld.PlacedContext!.Spell;var runeRow=runeWorld.PlacedContext.Cell.Row;var runeTrigger=runeWorld.PlacedPlacement! with{DirectEntity=1};
+Check(engine.Execute(runeWorld,frozenRune,runeTrigger,startRow:runeRow+1)==1&&runeWorld.Amount==3,"An entity walking on the rune triggers the stored spell");
+Check(RuneRules.Occupies(new Voxel(1,2,3),new MoveBox(.5,2.1,3.5,1.5,3.9,4.5))&&!RuneRules.Occupies(new Voxel(1,2,3),new MoveBox(2,2,3,3,3,4)),"Rune triggers only when a body overlaps its cell");
 foreach(string delivery in new[]{"touch","missile"})foreach(string effect in new[]{"gravity","protection","flight","storage","teleport"}){
  var plan=new Spell{Name="recipient",Cells=new(){new(){Row=0,Id=delivery},new(){Row=1,Id=effect}}};var recipientWorld=new Fake();engine.Execute(recipientWorld,plan,root);if(delivery=="missile")recipientWorld.Pending.Single()(DeliveryRules.Entity(Vector3.One,Vector3.UnitX,1));Check(effect=="teleport"?!recipientWorld.TeleportCaster:!recipientWorld.SupportCaster,delivery+" selects recipient for "+effect);
 }
@@ -197,6 +207,9 @@ class Fake:ISpellWorld {
  public bool TouchContact=true;public List<Action<ShapeResolution>> Pending=new();public int DeliveredHits,DeliveredVoxels;
  public ShapeResolution? Touch(ShapeResolution p,TargetMode mode)=>TouchContact&&!Miss?p with {DirectEntity=1}:null;
  public bool LaunchMissile(SyntacticWizardry.Core.ExecutionContext context,Action<ShapeResolution> impact){Pending.Add(impact);return true;}
+ public int RunePlacements;public SyntacticWizardry.Core.ExecutionContext? PlacedContext;public ShapeResolution? PlacedPlacement;
+ public ShapeResolution? RunePreview(ShapeResolution p)=>Miss?null:new ShapeResolution(new Vector3(0,1.5f,0),Vector3.UnitY,Vector3.UnitY,Vector3.UnitY,new HashSet<Voxel>{new(0,1,0)},null,VectorPolicy.SurfaceNormal);
+ public bool PlaceRune(SyntacticWizardry.Core.ExecutionContext context,ShapeResolution placement){RunePlacements++;PlacedContext=context;PlacedPlacement=placement;return true;}
  public void MissileImpact(Spell spell,IReadOnlySet<Voxel> voxels,int hits){DeliveredHits=hits;DeliveredVoxels=voxels.Count;}
 
  public DurationQueue Queue=new();public List<int> Durations=new();public int Traces;

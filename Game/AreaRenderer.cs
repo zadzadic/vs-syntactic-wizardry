@@ -36,7 +36,7 @@ internal sealed class AreaRenderer(ICoreClientAPI api,Registry registry,Engine e
    string json=player.InventoryManager.ActiveHotbarSlot.Itemstack.Attributes.GetString("syntacticwizardryspell","");
    try{
     var spell=engine.Decode(json);
-    if(spell.Cells.Any(c=>registry[c.Id] is AreaDefinition)){
+    if(spell.Cells.Any(c=>registry[c.Id] is AreaDefinition or RuneDefinition)){
      var world=new WorldAdapter(api,player);engine.Execute(world,spell,world.Root(),r=>voxels.UnionWith(r.Voxels),applyEffects:false);
     }
    }catch(Exception ex) when(ex is FormatException or System.Text.Json.JsonException) { }

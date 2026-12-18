@@ -97,6 +97,7 @@ internal sealed class Editor:GuiDialog {
    }
    if(current?.Id=="missile")c.AddStaticText("Delivery: 16-block projectile; effects begin on impact.",font,B(630,467,340,65));
    if(current?.Id=="touch")c.AddStaticText("Delivery: touch a block or creature within 2 metres.",font,B(630,467,340,65));
+   if(current?.Id=="rune")c.AddStaticText("Rune: target a block top within 30 m; casts the spell below when a creature steps on it.",font,B(630,467,340,65));
    if(current?.Id=="duration")c.AddStaticText("Modifier: place right of a Shape or Effect in the same row.",font,B(630,467,340,65));
    if(current?.Id=="storage")c.AddStaticText("Dimensional Storage: "+SupportRules.StorageCapacity(WizardryMod.Registry["storage"].Value(current,"potence"))+" slots",font,B(630,467,340,50));
    c.AddSmallButton("Clear selected cell",()=>{spell.Cells.RemoveAll(x=>x.Row*5+x.Column==selected);Build();return true;},B(22,501,220,32));

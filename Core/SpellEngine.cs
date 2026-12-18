@@ -14,6 +14,8 @@ public interface ISpellWorld {
  ShapeResolution? Touch(ShapeResolution parent,TargetMode mode)=>null;
  ShapeResolution? MissilePreview(ShapeResolution parent,bool inward)=>Trace(parent,TargetMode.All,inward,DeliveryRules.MissileRange,IsLiving);
  bool LaunchMissile(ExecutionContext context,Action<ShapeResolution> impact)=>false;
+ ShapeResolution? RunePreview(ShapeResolution parent)=>null;
+ bool PlaceRune(ExecutionContext context,ShapeResolution placement)=>false;
  void MissileImpact(Spell spell,IReadOnlySet<Voxel> voxels,int hits){}
  bool IsLiving(long id);
  IEnumerable<long> LivingIn(IReadOnlySet<Voxel> voxels);
@@ -66,7 +68,7 @@ public sealed class DamageDefinition : Definition {
 }
 public sealed class Registry {
  private readonly Dictionary<string,Definition> definitions=new(StringComparer.Ordinal);
- public Registry(){Register(new TargetDefinition());Register(new SphereDefinition());Register(new BoxDefinition());Register(new CircleDefinition());Register(new ConeDefinition());Register(new TriangleDefinition());Register(new FloatingDefinition());Register(new DamageDefinition());Register(new RestoreDefinition());Register(new MoveDefinition());Register(new LightDefinition());Register(new SiphonDefinition());Register(new MarkDefinition());Register(new TeleportDefinition());Register(new ProtectionDefinition());Register(new FlightDefinition());Register(new StorageDefinition());Register(new GravityDefinition());Register(new DurationDefinition());Register(new MissileDefinition());Register(new TouchDefinition());Register(new DigDefinition());}
+ public Registry(){Register(new TargetDefinition());Register(new SphereDefinition());Register(new BoxDefinition());Register(new CircleDefinition());Register(new ConeDefinition());Register(new TriangleDefinition());Register(new FloatingDefinition());Register(new DamageDefinition());Register(new RestoreDefinition());Register(new MoveDefinition());Register(new LightDefinition());Register(new SiphonDefinition());Register(new MarkDefinition());Register(new TeleportDefinition());Register(new ProtectionDefinition());Register(new FlightDefinition());Register(new StorageDefinition());Register(new GravityDefinition());Register(new DurationDefinition());Register(new MissileDefinition());Register(new TouchDefinition());Register(new RuneDefinition());Register(new DigDefinition());}
  public void Register(Definition d)=>definitions.Add(d.Id,d);
  public bool TryGet(string id,out Definition d)=>definitions.TryGetValue(id,out d!);
  public Definition this[string id]=>definitions[id];
@@ -118,7 +120,11 @@ public sealed class Engine(Registry registry) {
    foreach(var c in cells){var d=registry[c.Id];int attached=DurationRules.Attached(registry,spell,c);int duration=attached>0?attached:inherited;var ctx=new ExecutionContext(world,spell,c,parent,Accept,duration);
     if(d.Kind==ComponentKind.Shape){
      shape=true;
-     if(d is MissileDefinition&&applyEffects){
+     if(d is RuneDefinition&&applyEffects){
+      var frozen=DurationRules.Freeze(ctx,this);
+      var placement=d.Resolve(ctx);
+      if(placement!=null&&world.PlaceRune(frozen,placement))hits++;
+     }else if(d is MissileDefinition&&applyEffects){
       var frozen=DurationRules.Freeze(ctx,this);
       if(world.LaunchMissile(frozen,resolved=>{
        var areas=new HashSet<Voxel>();int delivered=Execute(world,frozen.Spell,resolved,r=>areas.UnionWith(r.Voxels),true,row+1,duration);world.MissileImpact(frozen.Spell,areas,delivered);

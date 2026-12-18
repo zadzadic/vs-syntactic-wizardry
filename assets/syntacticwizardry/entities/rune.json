@@ -1,0 +1,31 @@
+{
+  "code": "rune",
+  "class": "WizardryRune",
+  "tags": [
+    "inanimate"
+  ],
+  "hitboxSize": {
+    "x": 0.01,
+    "y": 0.01
+  },
+  "client": {
+    "renderer": "Shape",
+    "shape": {
+      "base": "syntacticwizardry:entity/rune"
+    },
+    "textures": {
+      "all": {
+        "base": "syntacticwizardry:entity/rune"
+      }
+    },
+    "size": 1,
+    "behaviors": [
+      {
+        "code": "interpolateposition"
+      }
+    ]
+  },
+  "server": {
+    "behaviors": []
+  }
+}
