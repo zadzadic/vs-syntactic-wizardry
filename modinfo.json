@@ -1,16 +1,17 @@
 {
-  "type": "code",
+  "type": "Code",
   "modid": "syntacticwizardry",
   "name": "Syntactic Wizardry",
   "authors": [
     "Proxpero"
   ],
   "description": "Vintage Story spellcasting port: spatial Shapes.",
-  "version": "0.0.5",
+  "version": "0.0.6",
   "side": "Universal",
   "requiredOnClient": true,
   "requiredOnServer": true,
   "dependencies": {
-    "game": "1.22.0"
-  }
+    "game": "1.22.7"
+  },
+  "networkVersion": "0.0.6"
 }

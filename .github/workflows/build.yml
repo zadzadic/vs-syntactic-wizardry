@@ -4,7 +4,7 @@ on:
   pull_request:
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -31,16 +31,22 @@ jobs:
       - name: Compile and package
         run: bash build.sh
       - name: Package development source
-        run: git archive --format=zip --output=dist/vs_syntactic_wizardry_0.05-development.zip HEAD
+        run: git archive --format=zip --output=dist/vs_syntactic_wizardry_0.06-development.zip HEAD
       - name: Upload development source
         uses: actions/upload-artifact@v4
         with:
-          name: vs_syntactic_wizardry_0.05-development
-          path: dist/vs_syntactic_wizardry_0.05-development.zip
+          name: vs_syntactic_wizardry_0.06-development
+          path: dist/vs_syntactic_wizardry_0.06-development.zip
           if-no-files-found: error
       - name: Upload installable mod
         uses: actions/upload-artifact@v4
         with:
-          name: vs_syntactic_wizardry_0.05-mod
-          path: dist/vs_syntactic_wizardry_0.05-mod.zip
+          name: vs_syntactic_wizardry_0.06-mod
+          path: dist/vs_syntactic_wizardry_0.06-mod.zip
           if-no-files-found: error
+      - name: Publish direct installable ZIP
+        if: github.event_name == 'push' && github.ref == 'refs/heads/alter'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create v0.0.6-alter --target "$GITHUB_SHA" --title "Vintage Story v0.06" --notes "Alter metadata and packaging fix." --prerelease dist/vs_syntactic_wizardry_0.06-mod.zip dist/vs_syntactic_wizardry_0.06-development.zip
