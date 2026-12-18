@@ -13,7 +13,7 @@ public static class DurationRules {
  }
  public static float Seconds(ExecutionContext c,int fallback)=>c.DurationMilliseconds>0?c.DurationMilliseconds/1000f:fallback;
  public static int Attached(Registry registry,Spell spell,Cell owner){
-  var next=spell.Cells.Where(c=>c.Row==owner.Row&&c.Column>owner.Column).OrderBy(c=>c.Column).TakeWhile(c=>c.Id is "duration" or "channel").FirstOrDefault(c=>c.Id=="duration");
+  var next=spell.Cells.Where(c=>c.Row==owner.Row&&c.Column>owner.Column).OrderBy(c=>c.Column).TakeWhile(c=>c.Id is "duration" or "channel" or "homing").FirstOrDefault(c=>c.Id=="duration");
   return next?.Id=="duration"?registry["duration"].Value(next,"duration")*1000:0;
  }
 }

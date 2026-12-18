@@ -10,7 +10,7 @@ public sealed class DeliveryRuntime:ModSystem {
  private sealed class Flight(string id,IPlayer owner,EntitySpellMissile entity,SyntacticWizardry.Core.ExecutionContext context,Action<ShapeResolution> impact){
   public string Id=id;public IPlayer Owner=owner;public Entity Caster=owner.Entity;public EntitySpellMissile Entity=entity;public SyntacticWizardry.Core.ExecutionContext Context=context;public Action<ShapeResolution> Impact=impact;
   public Vector3 Direction=SpatialGeometry.Unit(context.Parent.Forward,Vector3.UnitZ);public float Remaining=DeliveryRules.MissileRange;public long Last,Deadline;
-  public bool Chain;public int Extra;public bool Inward;public long Home,LastTarget;public readonly HashSet<long> Struck=new();
+  public bool InitialHoming;public bool Chain;public int Extra;public bool Inward;public long Home,LastTarget;public readonly HashSet<long> Struck=new();
  }
  private readonly Dictionary<string,Flight> flights=new();
  public override void Start(ICoreAPI api)=>api.RegisterEntity("WizardryMissile",typeof(EntitySpellMissile));
@@ -26,6 +26,7 @@ public sealed class DeliveryRuntime:ModSystem {
   var p=context.Parent.Origin;e.Pos.SetPos(p.X,p.Y,p.Z);e.Pos.Dimension=owner.Entity.Pos.Dimension;
   string id=Guid.NewGuid().ToString("N");e.Attributes.SetString("swMissile",id);
   var f=new Flight(id,owner,e,context,impact){Chain=chain,Extra=extra,Inward=inward,Last=server.World.ElapsedMilliseconds,Deadline=server.World.ElapsedMilliseconds+5000};
+  if(HomingRules.Attached(context.Spell,context.Cell)){f.InitialHoming=true;f.Home=Acquire(f,p);}
   flights.Add(id,f);try{server.World.SpawnEntity(e);}catch{flights.Remove(id);throw;}return true;
  }
  private bool Loaded(Flight f,Vector3 from,Vector3 to){
@@ -38,6 +39,13 @@ public sealed class DeliveryRuntime:ModSystem {
   var b=e.SelectionBox??e.CollisionBox;
   if(b==null)return new((float)e.Pos.X,(float)e.Pos.Y,(float)e.Pos.Z);
   return new((float)(e.Pos.X+(b.X1+b.X2)*.5),(float)(e.Pos.Y+(b.Y1+b.Y2)*.5),(float)(e.Pos.Z+(b.Z1+b.Z2)*.5));
+ }
+ private bool ValidTarget(Flight f,Entity? e)=>e is EntityAgent agent&&agent.Alive&&agent.IsInteractable&&agent.EntityId!=f.Caster.EntityId&&agent.Pos.Dimension==f.Entity.Pos.Dimension&&(agent.SelectionBox??agent.CollisionBox)!=null&&f.Context.AcceptsContinuation(agent.EntityId);
+ private long Acquire(Flight f,Vector3 origin){
+  long selected=(f.Context.World as WorldAdapter)?.SelectedTarget??0;
+  if(selected!=0&&ValidTarget(f,server.World.GetEntityById(selected)))return selected;
+  double offset=f.Caster.Pos.InternalY-f.Caster.Pos.Y;
+  return HomingRules.Choose(origin,DeliveryRules.MissileRange,server.World.GetEntitiesAround(new Vec3d(origin.X,origin.Y+offset,origin.Z),DeliveryRules.MissileRange+4,DeliveryRules.MissileRange+4).Where(e=>e is not EntityPlayer&&ValidTarget(f,e)).Select(e=>(e.EntityId,Center(e))));
  }
  private long NextTarget(Flight f,Vector3 origin,long exclude){
   double offset=f.Caster.Pos.InternalY-f.Caster.Pos.Y;
@@ -58,23 +66,23 @@ public sealed class DeliveryRuntime:ModSystem {
   f.Impact(hit.Resolution);
   if(f.Chain&&direct!=null&&f.Extra>0){
    long next=NextTarget(f,origin,direct.EntityId);
-   if(next!=0){f.Extra--;f.Home=next;f.Last=now;f.Deadline=now+5000;return;}
+   if(next!=0){f.Extra--;f.InitialHoming=false;f.Home=next;f.Last=now;f.Deadline=now+5000;return;}
   }
   Remove(f);
  }
  private bool TickHome(Flight f,long now){
   var target=server.World.GetEntityById(f.Home);
-  if(target is not EntityAgent agent||!agent.Alive||agent.Pos.Dimension!=f.Entity.Pos.Dimension){Remove(f);return false;}
+  if(target is not EntityAgent agent||!agent.Alive||agent.Pos.Dimension!=f.Entity.Pos.Dimension||f.InitialHoming&&!ValidTarget(f,agent)){if(f.InitialHoming){f.Home=0;return true;}Remove(f);return false;}
   var from=new Vector3((float)f.Entity.Pos.X,(float)f.Entity.Pos.Y,(float)f.Entity.Pos.Z);
   var targetCenter=Center(agent);var delta=targetCenter-from;float length=delta.Length();
-  float step=Math.Min(length,(now-f.Last)*.001f*DeliveryRules.MissileSpeed);f.Last=now;if(step<=0)return true;
+  float step=Math.Min(length,(now-f.Last)*.001f*DeliveryRules.MissileSpeed);if(f.InitialHoming)step=Math.Min(step,f.Remaining);f.Last=now;if(step<=0)return true;
   var direction=length>1e-4f?delta/length:SpatialGeometry.Unit(f.Direction,Vector3.UnitZ);
   var to=from+direction*step;
-  var hit=DeliveryTrace.Trace(server,f.Owner,f.Context.Parent with {Origin=from,Forward=direction},TargetMode.All,step+1e-4f,false,f.Inward,f.LastTarget);
+  var hit=DeliveryTrace.Trace(server,f.Owner,f.Context.Parent with {Origin=from,Forward=direction},TargetMode.All,step+1e-4f,false,f.Chain?f.Inward:new MissileDefinition().Value(f.Context.Cell,"impact_direction")==1,f.LastTarget);
   if(hit==null&&length<=step+1e-3f)hit=new(DeliveryRules.Entity(targetCenter,direction,agent.EntityId),targetCenter);
   if(!Loaded(f,from,hit?.Point??to)){Remove(f);return false;}
   if(hit!=null){HandleHit(f,hit,now);return true;}
-  f.Direction=direction;f.Entity.Pos.SetPos(to.X,to.Y,to.Z);f.Entity.Pos.Motion.Set(direction.X*DeliveryRules.MissileSpeed/60,direction.Y*DeliveryRules.MissileSpeed/60,direction.Z*DeliveryRules.MissileSpeed/60);
+  if(f.InitialHoming){f.Remaining-=step;if(f.Remaining<=.0001f){Remove(f);return false;}}f.Direction=direction;f.Entity.Pos.SetPos(to.X,to.Y,to.Z);f.Entity.Pos.Motion.Set(direction.X*DeliveryRules.MissileSpeed/60,direction.Y*DeliveryRules.MissileSpeed/60,direction.Z*DeliveryRules.MissileSpeed/60);
   return true;
  }
  private void Tick(float dt){

@@ -6,7 +6,8 @@ using Vintagestory.API.MathTools;
 using Vintagestory.API.Server;
 using Vintagestory.GameContent;
 namespace SyntacticWizardry.Game;
-internal sealed class WorldAdapter(ICoreAPI api,IPlayer player,bool includeOwner=false,Action<SyntacticWizardry.Core.ExecutionContext,Definition>? channel=null):ISpellWorld {
+internal sealed class WorldAdapter(ICoreAPI api,IPlayer player,bool includeOwner=false,Action<SyntacticWizardry.Core.ExecutionContext,Definition>? channel=null,long selectedTarget=0):ISpellWorld {
+ internal long SelectedTarget=>selectedTarget;
  private EntityPlayer Owner=>player.Entity;
  private static Vector3 V(Vec3d p)=>new((float)p.X,(float)p.Y,(float)p.Z);
  public ShapeResolution Root(){var p=Owner.Pos.XYZ.Add(Owner.LocalEyePos);var end=Owner.Pos.GetViewVector();return new(V(p),new Vector3(end.X,end.Y,end.Z),Vector3.UnitY,null,new HashSet<Voxel>(),null);}

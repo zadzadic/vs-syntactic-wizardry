@@ -2,6 +2,12 @@ using SyntacticWizardry.Core;
 using System.Numerics;
 var engine=new Engine(new Registry());var spell=Engine.Starter();void Check(bool b,string m){if(!b)throw new Exception(m);}
 Check(engine.Validate(spell)==null,"starter valid");Check(engine.Cost(spell,.75f)==4.5f,"wand cost");Check(engine.Decode(Engine.Encode(spell)).Cells.Count==2,"round trip");var world=new Fake();var root=new ShapeResolution(Vector3.Zero,Vector3.UnitZ,Vector3.UnitY,null,new HashSet<Voxel>(),null);Check(engine.Execute(world,spell,root)==1&&world.Amount==1,"hit");world.Miss=true;Check(engine.Execute(world,spell,root)==0,"miss stops continuation");spell.Cells[1].Settings["potence"]=11;Check(engine.Validate(spell)!=null,"reject bad potency");spell.Cells[1].Settings.Clear();spell.Cells[1].Row=2;Check(engine.Validate(spell)!=null,"reject gap");var reg=new Registry();
+var homingSpell=new Spell{Name="Homing",Cells=new(){new(){Row=0,Id="missile"},new(){Row=0,Column=1,Id="homing"},new(){Row=1,Id="damage"}}};
+Check(engine.Validate(homingSpell)==null&&HomingRules.Attached(homingSpell,homingSpell.Cells[0]),"homing missile validates");
+Check(reg["homing"].Cost(homingSpell.Cells[1])==1,"homing cost");
+homingSpell.Cells[0].Id="chain";Check(engine.Validate(homingSpell)==null,"homing chain validates");
+homingSpell.Cells[0].Id="target";Check(engine.Validate(homingSpell)!=null,"homing target rejected");
+Check(HomingRules.Choose(Vector3.Zero,16,new[]{(2L,new Vector3(3,0,0)),(1L,new Vector3(2,0,0)),(3L,new Vector3(17,0,0))})==1,"nearest homing target");
 var center=new Vector3(.5f);
 Check(SpatialGeometry.Sphere(center,1,1,0).Count==7,"sphere r1");
 Check(SpatialGeometry.Sphere(center,1,1,1).Count==6&&SpatialGeometry.Sphere(center,1,1,2).Count==6,"hemispheres");
