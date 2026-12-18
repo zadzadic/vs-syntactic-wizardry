@@ -75,7 +75,7 @@ internal sealed class Editor:GuiDialog {
     c.AddSmallButton(label,()=>Select(n),b);
    }
    c.AddStaticText("COMPONENTS",font,B(630,90,340,26)).AddStaticText("Drag a component onto a grid cell.",font,B(630,120,350,28));
-   int k=0;foreach(var definition in WizardryMod.Registry.All){var id=definition.Id;int index=k++;var b=B(630+(index%3)*115,162+(index/3)*25,105,22);palette[id]=b;c.AddSmallButton(id=="duration"?"Duration [M]":Title(id),()=>true,b);}
+   int k=0;foreach(var definition in WizardryMod.Registry.All){var id=definition.Id;int index=k++;var b=B(630+(index%3)*115,162+(index/3)*25,105,22);palette[id]=b;c.AddSmallButton(definition.Kind==ComponentKind.Modifier?Title(id)+" [M]":Title(id),()=>true,b);}
    c.AddInset(B(630,393,340,2),1);
    var current=Current;
    c.AddStaticText(current==null?$"CELL {selected/5+1}, {selected%5+1} — Empty":$"CELL {selected/5+1}, {selected%5+1} — {(current.Id=="temporary_block"?"Temporary Block":Title(current.Id))}",font,B(630,405,340,28));
@@ -99,7 +99,7 @@ internal sealed class Editor:GuiDialog {
    if(current?.Id=="chain")c.AddStaticText("Chain: Missile that jumps to the nearest creature within 5 m; Potence costs extra targets.",font,B(630,492,340,65));
    if(current?.Id=="touch")c.AddStaticText("Delivery: touch a block or creature within 2 metres.",font,B(630,492,340,65));
    if(current?.Id=="rune")c.AddStaticText("Rune: target a block top within 30 m; casts the spell below when a creature steps on it.",font,B(630,492,340,65));
-   if(current?.Id=="duration")c.AddStaticText("Modifier: place right of a Shape or Effect in the same row.",font,B(630,492,340,65));
+   if(current?.Id is "duration" or "channel")c.AddStaticText("Modifier: place right of a Shape or Effect in the same row.",font,B(630,492,340,65));
    if(current?.Id=="storage")c.AddStaticText("Dimensional Storage: "+SupportRules.StorageCapacity(WizardryMod.Registry["storage"].Value(current,"potence"))+" slots",font,B(630,492,340,50));
    c.AddSmallButton("Clear selected cell",()=>{spell.Cells.RemoveAll(x=>x.Row*5+x.Column==selected);Build();return true;},B(22,501,220,32));
    c.AddStaticText(WizardryMod.Engine.Validate(spell)??$"Wand cost: {WizardryMod.Engine.Cost(spell,.75f):0.##} Mana",font,B(22,595,700,30));

@@ -6,7 +6,7 @@ using Vintagestory.API.MathTools;
 using Vintagestory.API.Server;
 using Vintagestory.GameContent;
 namespace SyntacticWizardry.Game;
-internal sealed class WorldAdapter(ICoreAPI api,IPlayer player,bool includeOwner=false):ISpellWorld {
+internal sealed class WorldAdapter(ICoreAPI api,IPlayer player,bool includeOwner=false,Action<SyntacticWizardry.Core.ExecutionContext,Definition>? channel=null):ISpellWorld {
  private EntityPlayer Owner=>player.Entity;
  private static Vector3 V(Vec3d p)=>new((float)p.X,(float)p.Y,(float)p.Z);
  public ShapeResolution Root(){var p=Owner.Pos.XYZ.Add(Owner.LocalEyePos);var end=Owner.Pos.GetViewVector();return new(V(p),new Vector3(end.X,end.Y,end.Z),Vector3.UnitY,null,new HashSet<Voxel>(),null);}
@@ -84,6 +84,7 @@ internal sealed class WorldAdapter(ICoreAPI api,IPlayer player,bool includeOwner
  public bool IsPlayer(long id)=>api.World.GetEntityById(id) is EntityPlayer e&&e.Alive&&e.EntityId!=Owner.EntityId;
  public int Protection(ShapeResolution area,ProtectionKind kind,int potence,float seconds,bool caster)=>api.ModLoader.GetModSystem<SupportRuntime>().Protection(player,area,kind,potence,seconds,caster);
  public int Flight(ShapeResolution area,int potence,float seconds,bool caster)=>api.ModLoader.GetModSystem<SupportRuntime>().Flight(player,area,potence,seconds,caster);
+ public void Channel(SyntacticWizardry.Core.ExecutionContext context,Definition effect)=>channel?.Invoke(context,effect);
  public void Sustain(SyntacticWizardry.Core.ExecutionContext context,Definition effect)=>api.ModLoader.GetModSystem<EffectsRuntime>().Sustain(player,context,effect);
  public int Gravity(ShapeResolution area,bool repel,int potence,bool blocks,bool caster,int milliseconds=0)=>api.ModLoader.GetModSystem<EffectsRuntime>().Gravity(this,player,area,repel,potence,blocks,caster,milliseconds);
  public int Alter(ShapeResolution area,AlterAbility ability,int potence,int milliseconds,bool caster)=>api.ModLoader.GetModSystem<AlterRuntime>().Apply(player,area,ability,potence,milliseconds,caster);

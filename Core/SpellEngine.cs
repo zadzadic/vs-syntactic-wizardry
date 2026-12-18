@@ -40,6 +40,7 @@ public interface ISpellWorld {
  int Protection(ShapeResolution area,ProtectionKind kind,int potence,float seconds,bool caster)=>0;
  int Flight(ShapeResolution area,int potence,float seconds,bool caster)=>0;
  int Gravity(ShapeResolution area,bool repel,int potence,bool blocks,bool caster,int milliseconds=0)=>0;
+ void Channel(ExecutionContext context,Definition effect){}
  void Sustain(ExecutionContext context,Definition effect){}
  int Alter(ShapeResolution area,AlterAbility ability,int potence,int milliseconds,bool caster)=>0;
  int Storage(ShapeResolution area,int potence,bool caster)=>0;
@@ -72,7 +73,7 @@ public sealed class DamageDefinition : Definition {
 }
 public sealed class Registry {
  private readonly Dictionary<string,Definition> definitions=new(StringComparer.Ordinal);
- public Registry(){Register(new TargetDefinition());Register(new SphereDefinition());Register(new BoxDefinition());Register(new CircleDefinition());Register(new ConeDefinition());Register(new TriangleDefinition());Register(new FloatingDefinition());Register(new DamageDefinition());Register(new RestoreDefinition());Register(new MoveDefinition());Register(new LightDefinition());Register(new SiphonDefinition());Register(new MarkDefinition());Register(new TeleportDefinition());Register(new ProtectionDefinition());Register(new FlightDefinition());Register(new StorageDefinition());Register(new GravityDefinition());Register(new DurationDefinition());Register(new MissileDefinition());Register(new ChainDefinition());Register(new TouchDefinition());Register(new RuneDefinition());Register(new DigDefinition());Register(new TemporaryBlockDefinition());Register(new AlterDefinition());}
+ public Registry(){Register(new TargetDefinition());Register(new SphereDefinition());Register(new BoxDefinition());Register(new CircleDefinition());Register(new ConeDefinition());Register(new TriangleDefinition());Register(new FloatingDefinition());Register(new DamageDefinition());Register(new RestoreDefinition());Register(new MoveDefinition());Register(new LightDefinition());Register(new SiphonDefinition());Register(new MarkDefinition());Register(new TeleportDefinition());Register(new ProtectionDefinition());Register(new FlightDefinition());Register(new StorageDefinition());Register(new GravityDefinition());Register(new DurationDefinition());Register(new MissileDefinition());Register(new ChainDefinition());Register(new TouchDefinition());Register(new RuneDefinition());Register(new DigDefinition());Register(new TemporaryBlockDefinition());Register(new AlterDefinition());Register(new ChannelDefinition());}
  public void Register(Definition d)=>definitions.Add(d.Id,d);
  public bool TryGet(string id,out Definition d)=>definitions.TryGetValue(id,out d!);
  public Definition this[string id]=>definitions[id];
@@ -97,8 +98,8 @@ public sealed class Engine(Registry registry) {
    if(main.Select(c=>registry[c.Id].Kind).Distinct().Count()!=1)return "Do not mix Shapes and Effects in a row in this build.";
    if(registry[main[0].Id].Kind==ComponentKind.Shape&&main.Length!=1)return "One Shape per row in this build.";
    foreach(var modifier in rows[i].Where(c=>registry[c.Id].Kind==ComponentKind.Modifier)){
-    var owner=rows[i].Where(c=>c.Column<modifier.Column).OrderByDescending(c=>c.Column).FirstOrDefault();
-    if(owner==null||registry[owner.Id].Kind==ComponentKind.Modifier)return "Place one Duration to the right of a Shape or Effect in the same row.";
+    var owner=rows[i].Where(c=>c.Column<modifier.Column&&registry[c.Id].Kind!=ComponentKind.Modifier).OrderByDescending(c=>c.Column).FirstOrDefault();
+    if(owner==null)return "Place modifiers to the right of a Shape or Effect."; if(rows[i].Count(c=>c.Id==modifier.Id&&c.Column>owner.Column&&!main.Any(m=>m.Column>owner.Column&&m.Column<c.Column))>1)return "Duplicate modifier."; if(modifier.Id=="channel"&&spell.Cells.Any(c=>c.Id=="rune"))return "Channel cannot be used with Rune.";
    }
    if(registry[main[0].Id].Kind==ComponentKind.Shape){int attached=DurationRules.Attached(registry,spell,main[0]);if(attached>0)inherited=attached;}
    else foreach(var effect in main)if((DurationRules.Attached(registry,spell,effect)>0||inherited>0)&&!DurationRules.Supports(effect.Id))return "Duration supports Dig, Gravity, Damage, Restore, Move, Siphon, Light, Protection, Flight, Temporary Block and Alter.";
@@ -143,7 +144,7 @@ public sealed class Engine(Registry registry) {
     }
     else if(d.Kind==ComponentKind.Effect){
      if(parent.DirectEntity==null&&parent.Voxels.Count>0)observeArea?.Invoke(parent);
-     if(applyEffects){hits+=d.Apply(ctx);if(duration>0&&DurationRules.Repeats(d.Id))world.Sustain(ctx,d);}
+     if(applyEffects){hits+=d.Apply(ctx);if(ChannelRules.Applies(spell,c))world.Channel(ctx,d);else if(duration>0&&DurationRules.Repeats(d.Id))world.Sustain(ctx,d);}
     }
    }
    if(!shape)Row(row+1,parent,inherited);
