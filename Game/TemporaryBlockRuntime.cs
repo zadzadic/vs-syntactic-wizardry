@@ -16,7 +16,7 @@ public sealed class TemporaryBlockRuntime:ModSystem {
  private readonly Dictionary<string,List<TemporaryBlockEntity>> pending=new();
  private static readonly string[] Faces={"north","east","south","west","up","down"};
  internal Shape? Cube {get;private set;}
- public override void StartClientSide(ICoreClientAPI api){client=api;Cube=Shape.TryGet(api,new AssetLocation("syntacticwizardry:shapes/block/temporaryblock.json"));}
+ public override void StartClientSide(ICoreClientAPI api)=>client=api;
  private readonly HashSet<TemporaryBlockEntity> active=new();
  public override void Start(ICoreAPI api){
   api.RegisterBlockClass("WizardryTemporaryBlock",typeof(TemporaryMagicBlock));
@@ -38,6 +38,7 @@ public sealed class TemporaryBlockRuntime:ModSystem {
  }
  private void Bake(string code){
   if(client==null)return;
+  Cube??=Shape.TryGet(client,new AssetLocation("syntacticwizardry:shapes/block/temporaryblock.json"));
   var atlas=client.BlockTextureAtlas;
   var faces=new Dictionary<string,TextureAtlasPosition>();
   var source=client.World.GetBlock(new AssetLocation(code));
@@ -54,7 +55,12 @@ public sealed class TemporaryBlockRuntime:ModSystem {
      if(atlas.GetOrInsertTexture(cacheKey,out _,out var position,()=>{
       var bitmap=atlas.LoadCompositeBitmap(new AssetLocationAndSource(name));
       if(bitmap==null)return null!;
-      try{return new BakedBitmap{Width=bitmap.Width,Height=bitmap.Height,TexturePixels=bitmap.GetPixelsTransformed(0,115)};}
+      try{
+       // Copy the pixels explicitly: never modify the original/shared bitmap,
+       // and preserve the source alpha rather than using a texture overlay.
+       int[] pixels=bitmap.Pixels.Select(p=>(p&0x00ffffff)|((int)(((uint)p>>24)*115/255)<<24)).ToArray();
+       return new BakedBitmap{Width=bitmap.Width,Height=bitmap.Height,TexturePixels=pixels};
+      }
       finally{(bitmap as IDisposable)?.Dispose();}
      })&&position!=null)faces[face]=position;
     }
@@ -62,7 +68,7 @@ public sealed class TemporaryBlockRuntime:ModSystem {
   }catch(Exception e){client.Logger.Warning("Temporary Block texture {0}: {1}",code,e.Message);}
   List<TemporaryBlockEntity> redraw;
   lock(textureLock){
-   textures[code]=new MaterialTextures(atlas.Size,faces,atlas.UnknownTexturePosition);
+   textures[code]=new MaterialTextures(atlas.Size,faces,faces.Values.FirstOrDefault()??atlas.UnknownTexturePosition);
    if(!pending.Remove(code,out var waiting))return;
    redraw=waiting;
   }
@@ -74,16 +80,17 @@ public sealed class TemporaryBlockRuntime:ModSystem {
  }
  internal void Track(TemporaryBlockEntity block)=>active.Add(block);
  internal void Forget(TemporaryBlockEntity block)=>active.Remove(block);
+ internal static string? ReadMaterial(ICoreAPI api,int dimension,Voxel cell){
+  var access=api.World.BlockAccessor;var pos=new BlockPos(cell.X,cell.Y,cell.Z,dimension);
+  if(!access.IsValidPos(pos)||access.GetChunkAtBlockPos(pos)==null)return null;
+  var original=access.GetBlock(pos,BlockLayersAccess.Solid);
+  if(original.Id==0||original.IsLiquid()||original.Code==null)return null;
+  return original is TemporaryMagicBlock?(access.GetBlockEntity(pos) as TemporaryBlockEntity)?.Material:original.Code.ToShortString();
+ }
  internal int Place(IPlayer owner,BlockOrigin source,IReadOnlySet<Voxel> voxels,int milliseconds){
   if(server==null||!owner.Entity.Alive)return 0;
   var access=server.World.BlockAccessor;int dimension=owner.Entity.Pos.Dimension;
-  var from=new BlockPos(source.Cell.X,source.Cell.Y,source.Cell.Z,dimension);
-  if(!access.IsValidPos(from)||access.GetChunkAtBlockPos(from)==null)return 0;
-  var original=access.GetBlock(from,BlockLayersAccess.Solid);
-  if(original.Id==0||original.IsLiquid()||original.Code==null)return 0;
-  string? material=original is TemporaryMagicBlock
-   ?(access.GetBlockEntity(from) as TemporaryBlockEntity)?.Material
-   :original.Code.ToShortString();
+  string? material=source.MaterialCode??ReadMaterial(server,dimension,source.Cell);
   if(string.IsNullOrEmpty(material))return 0;
   var magic=server.World.GetBlock(new AssetLocation("syntacticwizardry:temporaryblock"));
   if(magic==null||magic.Id==0)return 0;

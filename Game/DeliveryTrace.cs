@@ -16,7 +16,8 @@ internal static class DeliveryTrace {
    // Block ray positions use internal Y in dimensions; spell frames use local Y.
    best=Vector3.Distance(start,point);if(best>range+1e-4)return null;
    var n=block.Face.Normali;var voxel=new Voxel(b.X,localY,b.Z);
-   hit=new(DeliveryRules.Block(point,direction,voxel,new Vector3(n.X,n.Y,n.Z),touch,inward),point);
+   var resolution=DeliveryRules.Block(point,direction,voxel,new Vector3(n.X,n.Y,n.Z),touch,inward);
+   hit=new(resolution with{BlockOrigin=new(voxel,new Vector3(n.X,n.Y,n.Z),TemporaryBlockRuntime.ReadMaterial(api,owner.Entity.Pos.Dimension,voxel))},point);
   }
   if(mode!=TargetMode.Blocks){
    var mid=(start+end)*.5f;float horizontal=Vector2.Distance(new(start.X,start.Z),new(end.X,end.Z))*.5f+4;

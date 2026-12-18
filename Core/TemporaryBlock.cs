@@ -2,7 +2,7 @@ using System.Numerics;
 namespace SyntacticWizardry.Core;
 
 // Origin is the actual struck block, not the delivery frame (which can point into air).
-public sealed record BlockOrigin(Voxel Cell,Vector3 Outward);
+public sealed record BlockOrigin(Voxel Cell,Vector3 Outward,string? MaterialCode=null);
 public enum TemporaryForm { Box, Dome }
 public enum TemporaryFill { Full, Hollow }
 
