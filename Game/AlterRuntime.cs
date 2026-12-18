@@ -34,7 +34,7 @@ public sealed class AlterRuntime:ModSystem {
    else if(!exists||Math.Abs(current.Value-adjustment)>.00001f)e.Stats.Set(stat.Key,ArmorCode,adjustment);
   }
  }
- private void Clear(Active a){a.Entity.Stats.Remove(Code(a.Ability));if(a.Ability==AlterAbility.Stamina)a.Entity.Stats.Remove(ArmorCode);SyncSpeed(a.Entity);active.Remove((a.Entity.EntityId,a.Ability));}
+ private void Clear(Active a){foreach(var stat in a.Entity.Stats.ToArray()){if(stat.Value.ValuesByKey.ContainsKey(Code(a.Ability)))a.Entity.Stats.Remove(stat.Key,Code(a.Ability));if(a.Ability==AlterAbility.Stamina&&stat.Value.ValuesByKey.ContainsKey(ArmorCode))a.Entity.Stats.Remove(stat.Key,ArmorCode);}SyncSpeed(a.Entity);active.Remove((a.Entity.EntityId,a.Ability));}
  private void Tick(float dt){foreach(var a in active.Values.ToArray()){if(!a.Entity.Alive||server.World.ElapsedMilliseconds>=a.End)Clear(a);else{if(a.Ability==AlterAbility.Stamina)Armor(a.Entity,a.Potence);SyncSpeed(a.Entity);}}}
  private void ClearEntity(Entity e){foreach(var a in active.Values.Where(x=>x.Entity.EntityId==e.EntityId).ToArray())Clear(a);}
  private void Death(Entity e,DamageSource source)=>ClearEntity(e);
