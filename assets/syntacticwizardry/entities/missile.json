@@ -1,0 +1,32 @@
+{
+  "code": "missile",
+  "class": "WizardryMissile",
+  "tags": [
+    "inanimate",
+    "projectile"
+  ],
+  "hitboxSize": {
+    "x": 0.18,
+    "y": 0.18
+  },
+  "client": {
+    "renderer": "Shape",
+    "shape": {
+      "base": "syntacticwizardry:entity/missile"
+    },
+    "textures": {
+      "all": {
+        "base": "syntacticwizardry:entity/missile"
+      }
+    },
+    "size": 1,
+    "behaviors": [
+      {
+        "code": "interpolateposition"
+      }
+    ]
+  },
+  "server": {
+    "behaviors": []
+  }
+}

@@ -1,0 +1,6 @@
+{
+ "code":"movedblock", "class":"WizardryMovedBlock", "tags":["inanimate"],
+ "hitboxSize":{"x":0.998,"y":0.998},
+ "client":{"renderer":null,"behaviors":[{"code":"interpolateposition"}]},
+ "server":{"behaviors":[]}
+}

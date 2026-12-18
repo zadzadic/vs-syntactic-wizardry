@@ -4,12 +4,21 @@ using Vintagestory.API.Common;
 using Vintagestory.API.Common.Entities;
 using Vintagestory.API.MathTools;
 using Vintagestory.API.Server;
+using Vintagestory.GameContent;
 namespace SyntacticWizardry.Game;
-internal sealed class WorldAdapter(ICoreServerAPI api,IServerPlayer player):ISpellWorld {
+internal sealed class WorldAdapter(ICoreAPI api,IPlayer player):ISpellWorld {
  private EntityPlayer Owner=>player.Entity;
  private static Vector3 V(Vec3d p)=>new((float)p.X,(float)p.Y,(float)p.Z);
  public ShapeResolution Root(){var p=Owner.Pos.XYZ.Add(Owner.LocalEyePos);var end=Owner.Pos.GetViewVector();return new(V(p),new Vector3(end.X,end.Y,end.Z),Vector3.UnitY,null,new HashSet<Voxel>(),null);}
- public bool IsLiving(long id)=>api.World.GetEntityById(id) is EntityAgent e&&e.Alive&&e.EntityId!=Owner.EntityId&&CanAttack(e);
+ // Touch always resolves from the caster's eyes, with a fixed two-metre reach.
+ public ShapeResolution? Touch(ShapeResolution parent,TargetMode mode)=>DeliveryTrace.Trace(api,player,Root(),mode,DeliveryRules.TouchReach,true,false)?.Resolution;
+ public ShapeResolution? MissilePreview(ShapeResolution parent,bool inward)=>DeliveryTrace.Trace(api,player,parent,TargetMode.All,DeliveryRules.MissileRange,false,inward)?.Resolution;
+ public bool LaunchMissile(SyntacticWizardry.Core.ExecutionContext context,Action<ShapeResolution> impact)=>api.ModLoader.GetModSystem<DeliveryRuntime>().Launch(player,context,impact);
+ public void MissileImpact(Spell spell,IReadOnlySet<Voxel> voxels,int hits)=>api.ModLoader.GetModSystem<WizardryMod>().Delivered(player,spell,voxels,hits);
+ public bool IsLiving(long id)=>api.World.GetEntityById(id) is EntityAgent e&&e.Alive&&e.EntityId!=Owner.EntityId;
+ public bool CanDamage(long id)=>IsLiving(id)&&CanAttack(api.World.GetEntityById(id));
+ public bool CanMove(long id)=>CanDamage(id);
+ public bool CanRestore(long id)=>IsLiving(id);
  private bool CanAttack(Entity e)=>e is EntityPlayer?player.HasPrivilege("attackplayers")&&api.World.Config.GetBool("allowPvP",true):player.HasPrivilege("attackcreatures");
  public ShapeResolution? Trace(ShapeResolution parent,TargetMode mode,bool inward,double range,System.Func<long,bool> accepts){
   var p=parent.Origin;var d=Vector3.Normalize(parent.Forward);var start=new Vec3d(p.X,p.Y,p.Z);var end=new Vec3d(p.X+d.X*range,p.Y+d.Y*range,p.Z+d.Z*range);
@@ -35,5 +44,38 @@ internal sealed class WorldAdapter(ICoreServerAPI api,IServerPlayer player):ISpe
    if(hit)yield return e.EntityId;
   }
  }
- public bool Damage(long id,int amount){if(!IsLiving(id))return false;var e=api.World.GetEntityById(id);return e.ReceiveDamage(new DamageSource{Source=EnumDamageSource.Player,SourceEntity=Owner,CauseEntity=Owner,Type=EnumDamageType.BluntAttack,DamageTier=0},amount);}
+ public int Dig(IReadOnlySet<Voxel> voxels,int potence,DigMode mode)=>new DigRuntime(api).Apply(player,Owner.Pos.Dimension,voxels,potence,mode);
+ public bool Damage(long id,int amount){if(!CanDamage(id))return false;var e=api.World.GetEntityById(id);return e.ReceiveDamage(new DamageSource{Source=EnumDamageSource.Player,SourceEntity=Owner,CauseEntity=Owner,Type=EnumDamageType.BluntAttack,DamageTier=0},amount);}
+ public bool Restore(long id,float amount){
+  if(!CanRestore(id))return false;var e=api.World.GetEntityById(id);var health=e.GetBehavior<EntityBehaviorHealth>();
+  if(health==null||health.Health>=health.MaxHealth)return false;
+  return e.ReceiveDamage(new DamageSource{Source=EnumDamageSource.Internal,Type=EnumDamageType.Heal},amount);
+ }
+ public int RestoreBlocks(IReadOnlySet<Voxel> voxels){
+  int count=0;
+  foreach(var v in voxels){var p=new BlockPos(v.X,v.Y,v.Z,Owner.Pos.Dimension);var b=api.World.BlockAccessor.GetBlock(p);
+   if(b.Code?.Domain!="game"||!b.Code.Path.StartsWith("crackedstonebricks-",StringComparison.Ordinal)||api.World.Claims.TestAccess(player,p,EnumBlockAccessFlags.BuildOrBreak)!=EnumWorldAccessResponse.Granted)continue;
+   var repaired=api.World.GetBlock(new AssetLocation("game",b.Code.Path.Replace("crackedstonebricks-","stonebricks-")));
+   if(repaired==null)continue;api.World.BlockAccessor.ExchangeBlock(repaired.Id,p);count++;
+  }return count;
+ }
+ public int Move(ShapeResolution area,TargetMode mode,bool pull,int potence,int milliseconds=0)=>api.ModLoader.GetModSystem<EffectsRuntime>().Move(this,player,area,mode,pull,potence,milliseconds);
+ public int Light(ShapeResolution area,float seconds)=>api.ModLoader.GetModSystem<EffectsRuntime>().Light(player,area,seconds);
+
+ public bool CanSiphon(long id,bool send)=>send?CanRestore(id):CanDamage(id);
+ public float Siphon(long id,SiphonResource resource,bool send,int potence){
+  if(!Owner.Alive||!CanSiphon(id,send))return 0;
+  return api.ModLoader.GetModSystem<EffectsRuntime>().TravelMagic.Siphon(Owner,api.World.GetEntityById(id),resource,send,potence);
+ }
+ public int Mark(ShapeResolution area)=>api.ModLoader.GetModSystem<EffectsRuntime>().TravelMagic.Mark(player.PlayerUID,Owner.Pos.Dimension,area)?1:0;
+ public bool CanTeleport(long id)=>CanMove(id);
+ public int Teleport(ShapeResolution area,TeleportMode mode,int potence,bool caster)=>api.ModLoader.GetModSystem<EffectsRuntime>().TravelMagic.Teleport(player,area,mode,potence,caster);
+
+ public bool IsPlayer(long id)=>api.World.GetEntityById(id) is EntityPlayer e&&e.Alive&&e.EntityId!=Owner.EntityId;
+ public int Protection(ShapeResolution area,ProtectionKind kind,int potence,float seconds,bool caster)=>api.ModLoader.GetModSystem<SupportRuntime>().Protection(player,area,kind,potence,seconds,caster);
+ public int Flight(ShapeResolution area,int potence,float seconds,bool caster)=>api.ModLoader.GetModSystem<SupportRuntime>().Flight(player,area,potence,seconds,caster);
+ public void Sustain(SyntacticWizardry.Core.ExecutionContext context,Definition effect)=>api.ModLoader.GetModSystem<EffectsRuntime>().Sustain(player,context,effect);
+ public int Gravity(ShapeResolution area,bool repel,int potence,bool blocks,bool caster,int milliseconds=0)=>api.ModLoader.GetModSystem<EffectsRuntime>().Gravity(this,player,area,repel,potence,blocks,caster,milliseconds);
+ public int Storage(ShapeResolution area,int potence,bool caster)=>api.ModLoader.GetModSystem<StorageRuntime>().Open(player,area,potence,caster);
+
 }

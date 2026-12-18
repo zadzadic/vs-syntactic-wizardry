@@ -1,0 +1,20 @@
+{
+  "archive_version": "0.02",
+  "mod_version": "0.0.2",
+  "vintage_story_tested": "1.22.7",
+  "dotnet": "10",
+  "components": 22,
+  "touch_reach_metres": 2,
+  "installable_archive": "vs_syntactic_wizardry_0.02-mod.zip",
+  "installable_sha256": "d4c640d70e5346cf4e47a8df0cfcb187f2675212b1db803fe34d2bf817cc06f5",
+  "source_archive": "vs_syntactic_wizardry_0.02-development.zip",
+  "source_sha256": "d4c10a0c830722581ef81944c462bb13e0b9347076b8e9728f4c8e9e413b0a50",
+  "assembly_sha256": "21ac8466358842a0012483ae5033ea58d3e616d03859b564536edb8f746edd2d",
+  "validation": {
+    "build": "passed; zero warnings and errors",
+    "core_tests": "passed",
+    "native_server": "see integration/validation.txt in source archive",
+    "client_rendering_and_multiplayer": "in-game checks"
+  },
+  "matches_latest_installed_archive": true
+}

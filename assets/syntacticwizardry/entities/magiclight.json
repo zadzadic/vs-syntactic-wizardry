@@ -1,0 +1,6 @@
+{
+ "code":"magiclight", "class":"WizardryLight", "tags":["inanimate"],
+ "hitboxSize":{"x":0.01,"y":0.01},
+ "client":{"renderer":null,"behaviors":[{"code":"interpolateposition"}]},
+ "server":{"behaviors":[]}
+}

@@ -1,0 +1,51 @@
+Vintage Story 1.22.7 dedicated server, isolated /tmp world; 2026-12-18
+Build: .NET 10; zero warnings or errors. Core tests passed.
+18.12.2026 00:09:18 [Server Notification] SW AIR CONTACT PASSED: actor beyond the nominal 15-block assistance distance was pushed and damaged while block was still airborne
+18.12.2026 00:09:18 [Server Notification] SW PHYSICS PASSED: both moved blocks conserved, unobstructed member passed wall and settled: 258, 126, 256;284, 126, 257
+18.12.2026 00:09:25 [Server Notification] SW SMOKE PASSED: entity registration, moved-block initialization/serialization and light expiry
+
+Siphon / Mark / Teleport validation, 2026-12-18:
+Core tests passed; .NET 10 build has zero warnings/errors.
+18.12.2026 00:37:53 [Server Notification] SW TRAVEL PASSED: Siphon Drain/Send/Mana/immunity, persistent Mark, clear and blocked body fit, Recall, Directional range and momentum reset
+
+Directional correction, 2026-12-18; core tests passed, zero compiler warnings/errors.
+18.12.2026 01:02:36 [Server Notification] SW DIRECTIONAL PASSED: old traversal API reproduced false block-edit rejection; self teleport moved exactly eight cells at potence eight despite block-edit denial
+18.12.2026 01:02:57 [Server Notification] SW TRAVEL PASSED: Siphon Drain/Send/Mana/immunity, persistent Mark, clear and blocked body fit, Recall, Directional range and momentum reset
+
+Null-claims regression, 2026-12-18; core tests passed, zero compiler warnings/errors.
+18.12.2026 01:08:16 [Server Notification] SW DIRECTIONAL PASSED: null claims accepted by production helper, restricted claim denied; self teleport moved exactly eight cells through null-claim validation despite block-edit denial
+
+Protection / Flight / Dimensional Storage, 2026-12-18; core tests passed, zero compiler warnings/errors.
+18.12.2026 01:36:52 [Server Notification] SW STORAGE PASSED: native inventory persistence, high-slot preservation, capacity enforcement and death retention
+18.12.2026 01:36:53 [Server Notification] SW SUPPORT PASSED: native Protection damage/healing/expiry; native Flight grant/tier change/expiry/disconnect restoration without noclip; 100-slot Storage persistence, hidden-slot preservation, capacity enforcement and death retention
+18.12.2026 01:37:24 [Server Notification] SW DIRECTIONAL PASSED: null claims accepted by production helper, restricted claim denied; self teleport moved exactly eight cells through null-claim validation despite block-edit denial
+
+Gravity validation (Vintage Story 1.22.7):
+18.12.2026 01:57:59 [Server Notification] SW GRAVITY PASSED: native force units, Attract center consumption, Repel terrain clipping, airborne contacts without damage, persisted body mode
+18.12.2026 01:58:09 [Server Notification] SW AIR CONTACT PASSED: actor beyond the nominal 15-block assistance distance was pushed and damaged while block was still airborne
+18.12.2026 01:58:09 [Server Notification] SW PHYSICS PASSED: both moved blocks conserved, unobstructed member passed wall and settled: 258, 126, 256;284, 126, 257
+18.12.2026 01:58:33 [Server Notification] SW STORAGE PASSED: native inventory persistence, high-slot preservation, capacity enforcement and death retention
+18.12.2026 01:58:35 [Server Notification] SW SUPPORT PASSED: native Protection damage/healing/expiry; native Flight grant/tier change/expiry/disconnect restoration without noclip; 100-slot Storage persistence, hidden-slot preservation, capacity enforcement and death retention
+
+Duration Modifier validation (Vintage Story 1.22.7):
+Core tests passed; Release build: zero warnings and errors.
+18.12.2026 02:26:36 [Server Notification] SW DURATION PASSED: native empty field, late entry, fixed shape/settings after edits, exit/reentry, repeated Gravity, exact expiry and disconnect cleanup
+18.12.2026 02:27:03 [Server Notification] SW GRAVITY PASSED: native force units, Attract center consumption, Repel terrain clipping, airborne contacts without damage, persisted body mode; one-second Duration releases block with no impact damage
+18.12.2026 02:27:23 [Server Notification] SW AIR CONTACT PASSED: actor beyond the nominal 15-block assistance distance was pushed and damaged while block was still airborne
+18.12.2026 02:27:23 [Server Notification] SW PHYSICS PASSED: both moved blocks conserved, unobstructed member passed wall and settled: 258, 126, 256;284, 126, 257
+Support native regression also passed during the preceding Duration server run (Protection, Flight, Storage).
+
+Missile and Touch validation (Vintage Story 1.22.7):
+Core tests passed; Release builds: zero warnings and errors.
+2026-12-18 02:46:47 SW DELIVERY PASSED: native melee Touch/contact/occlusion and healing; delayed Missile entity hit, wall impact, Sphere + Gravity + Duration continuation, range expiry and disconnect cleanup. Native Shape asset also parsed.
+2026-12-18 02:47:22 SW DIRECTIONAL PASSED: null/public/restricted claims; exactly eight-cell self teleport.
+18.12.2026 02:49:00 [Server Notification] SW DURATION PASSED: native empty field, late entry, fixed shape/settings after edits, exit/reentry, repeated Gravity, exact expiry and disconnect cleanup
+Duration fixture now pins its test column to isolate field behavior from empty-server chunk unloading. Projectile visuals remain an in-game check.
+
+Dig validation (Vintage Story 1.22.7):
+Core tests passed; Release and probe builds: zero warnings and errors.
+18.12.2026 03:14:11 [Server Notification] SW DIG PASSED: native dirt/wood/rock/ore tier progression; Standard fragments and ore drops; Feather exact block and ore variants; container contents/subtype retained without duplication; Creative drops, build denial and native reinforcement veto
+
+Fixed two-metre Touch reach (VS 1.22.7):
+Core tests and zero-warning Release build passed.
+18.12.2026 03:31:48 [Server Notification] SW TOUCH REACH PASSED: ground contact at 1.7 metres, complete downward Touch + Dig, rejection beyond 2 metres

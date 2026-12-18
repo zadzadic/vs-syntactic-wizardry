@@ -1,22 +1,110 @@
 using SyntacticWizardry.Core;
 using Vintagestory.API.Client;
+using Vintagestory.API.Common;
+using Vintagestory.API.Config;
 namespace SyntacticWizardry.Game;
 internal sealed class Editor:GuiDialog {
  private Spell spell;private State state;private readonly Action<Request> send;private int selected;private string name;private bool rebuilding;
+ private readonly Dictionary<int,ElementBounds> slots=new();
+ private readonly Dictionary<string,ElementBounds> palette=new();
+ private string? dragged;private int source=-1,drop=-1,startX,startY;private bool moving;
+ private GuiComposer? ghost;
  public override string ToggleKeyCombinationCode=>"sw-editor";
  public Editor(ICoreClientAPI api,State s,Action<Request> send):base(api){state=s;this.send=send;try{spell=WizardryMod.Engine.Decode(s.SpellJson);}catch{spell=Engine.Starter();}name=spell.Name;Build();}
  private static ElementBounds B(double x,double y,double w,double h)=>ElementBounds.Fixed(x,y,w,h);
+ private static string Title(string id)=>id=="storage"?"Storage":char.ToUpperInvariant(id[0])+id.Substring(1);
  private Cell? Current=>spell.Cells.FirstOrDefault(c=>c.Row*5+c.Column==selected);
- private void Change(string id){spell.Cells.RemoveAll(c=>c.Row*5+c.Column==selected);if(id!="")spell.Cells.Add(new Cell{Row=selected/5,Column=selected%5,Id=id});Build();}
+ private int SlotAt(int x,int y)=>slots.FirstOrDefault(p=>p.Value.PointInside(x,y),new KeyValuePair<int,ElementBounds>(-1,null!)).Key;
  private bool Select(int i){selected=i;Build();return true;}
- private void Build(){if(rebuilding)return;rebuilding=true;SingleComposer?.Dispose();var font=CairoFont.WhiteSmallText();var bounds=ElementStdBounds.AutosizedMainDialog.WithAlignment(EnumDialogArea.CenterMiddle);var c=capi.Gui.CreateCompo("sw-editor",bounds).AddShadedDialogBG(B(0,0,655,475)).AddDialogTitleBar("Syntactic Wizardry — Spell Creation",()=>TryClose());
-  c.AddStaticText("Spell name",font,B(15,40,100,25)).AddTextInput(B(115,38,310,28),v=>name=v,null,"name");
-  for(int i=0;i<25;i++){int n=i;var cell=spell.Cells.FirstOrDefault(x=>x.Row*5+x.Column==n);string label=(n==selected?"> ":"")+(cell?.Id??"Empty");c.AddSmallButton(label,()=>Select(n),B(15+(i%5)*81,78+(i/5)*42,77,37));}
-  c.AddStaticText($"Cell {selected/5+1}, {selected%5+1}",font,B(432,78,210,25));
-  int k=0;foreach(var definition in WizardryMod.Registry.All){var id=definition.Id;var label=char.ToUpperInvariant(id[0])+id.Substring(1);int index=k++;c.AddSmallButton(label,()=>{Change(id);return true;},B(432+(index%2)*104,106+(index/2)*30,100,27));}
-  c.AddSmallButton("Clear",()=>{Change("");return true;},B(432,229,204,25));
-  var current=Current;if(current!=null&&WizardryMod.Registry.TryGet(current.Id,out var def)){int y=260;foreach(var prop in def.Properties){var p=prop;var val=def.Value(current,p.Id);var label=p.Options!=null?p.Options[val-p.Minimum]:val.ToString();c.AddStaticText(p.Id+": "+label,font,B(432,y,212,24));c.AddSmallButton("-",()=>{current.Settings[p.Id]=Math.Max(p.Minimum,def.Value(current,p.Id)-1);Build();return true;},B(432,y+24,100,25));c.AddSmallButton("+",()=>{current.Settings[p.Id]=Math.Min(p.Maximum,def.Value(current,p.Id)+1);Build();return true;},B(536,y+24,100,25));y+=55;}}
-  string error=WizardryMod.Engine.Validate(spell)??$"Wand cost: {WizardryMod.Engine.Cost(spell,.75f):0.##} Mana";c.AddStaticText(error,font,B(15,302,410,35)).AddStaticText($"Mana: {state.Mana:0.##}/{state.MaxMana:0.##}",font,B(15,340,410,25));c.AddSmallButton("Save to wand",Save,B(15,375,160,34));c.AddSmallButton("Reset",()=>{spell=Engine.Starter();name=spell.Name;Build();return true;},B(185,375,100,34));c.AddSmallButton("Close",()=>{TryClose();return true;},B(295,375,100,34));SingleComposer=c.Compose();SingleComposer.GetTextInput("name").SetValue(name);rebuilding=false;
+ private void CancelDrag(){dragged=null;source=drop=-1;moving=false;ghost?.Dispose();ghost=null;}
+ public override void OnMouseDown(MouseEvent args){
+  if(args.Button==EnumMouseButton.Left){
+   var entry=palette.FirstOrDefault(p=>p.Value.PointInside(args.X,args.Y));
+   int slot=SlotAt(args.X,args.Y);
+   var cell=spell.Cells.FirstOrDefault(c=>c.Row*5+c.Column==slot);
+   if(entry.Key!=null||cell!=null){dragged=entry.Key??cell!.Id;source=entry.Key!=null?-1:slot;startX=args.X;startY=args.Y;args.Handled=true;return;}
+  }
+  base.OnMouseDown(args);
+ }
+ public override void OnMouseMove(MouseEvent args){
+  if(dragged==null){base.OnMouseMove(args);return;}
+  if(!moving&&Math.Abs(args.X-startX)+Math.Abs(args.Y-startY)>6){
+   moving=true;
+   // A compact preview must not use the shaded dialog background: its title-bar
+   // offset and native blur region can extend beyond this small drawing surface.
+   ghost=capi.Gui.CreateCompo("sw-drag",B(0,0,145,34)).AddDialogBG(B(0,0,145,34),false).AddStaticText(Title(dragged),CairoFont.WhiteSmallText(),B(8,5,130,26)).Compose();
+  }
+  int next=SlotAt(args.X,args.Y);if(moving&&next!=drop){drop=next;Build();}args.Handled=true;
+ }
+ public override void OnMouseUp(MouseEvent args){
+  if(dragged==null||args.Button!=EnumMouseButton.Left){base.OnMouseUp(args);return;}
+  int target=SlotAt(args.X,args.Y);
+  if(moving&&target>=0&&target!=source){
+   var existing=spell.Cells.FirstOrDefault(c=>c.Row*5+c.Column==target);
+   if(source>=0){
+    var cell=spell.Cells.First(c=>c.Row*5+c.Column==source);
+    if(existing!=null){existing.Row=source/5;existing.Column=source%5;}
+    cell.Row=target/5;cell.Column=target%5;
+   }else{
+    if(existing!=null)spell.Cells.Remove(existing);
+    spell.Cells.Add(new Cell{Row=target/5,Column=target%5,Id=dragged});
+   }
+   selected=target;
+  }else if(!moving&&source>=0)selected=source;
+  CancelDrag();Build();args.Handled=true;
+ }
+ public override void OnRenderGUI(float dt){
+  base.OnRenderGUI(dt);
+  if(ghost!=null){ghost.Bounds.fixedX=capi.Input.MouseX/RuntimeEnv.GUIScale+14;ghost.Bounds.fixedY=capi.Input.MouseY/RuntimeEnv.GUIScale+14;ghost.Bounds.CalcWorldBounds();ghost.Render(dt);}
+ }
+ public override void OnGuiClosed(){CancelDrag();base.OnGuiClosed();}
+ public override void Dispose(){CancelDrag();base.Dispose();}
+ private void Build(){
+  if(rebuilding)return;rebuilding=true;
+  try{
+   SingleComposer?.Dispose();slots.Clear();palette.Clear();
+   var font=CairoFont.WhiteSmallText();var bounds=ElementStdBounds.AutosizedMainDialog.WithAlignment(EnumDialogArea.CenterMiddle);
+   var c=capi.Gui.CreateCompo("sw-editor",bounds).AddShadedDialogBG(B(0,0,1000,650)).AddDialogTitleBar("Syntactic Wizardry — Spell Creation",()=>TryClose());
+   c.AddStaticText("Spell name",font,B(22,45,105,25)).AddTextInput(B(130,42,455,30),v=>name=v,null,"name");
+   c.AddInset(B(606,88,2,450),1).AddInset(B(20,550,960,2),1);
+   c.AddStaticText("SPELL GRID",font,B(22,90,560,26)).AddStaticText("Drag components here. Click a cell to edit its settings.",font,B(22,120,565,28));
+   for(int i=0;i<25;i++){
+    int n=i;var cell=spell.Cells.FirstOrDefault(x=>x.Row*5+x.Column==n);
+    var b=B(22+(i%5)*115,162+(i/5)*65,107,55);slots[n]=b;
+    string label=(moving&&drop==n?"> ":n==selected?"* ":"")+(cell==null?"Empty":Title(cell.Id));
+    c.AddSmallButton(label,()=>Select(n),b);
+   }
+   c.AddStaticText("COMPONENTS",font,B(630,90,340,26)).AddStaticText("Drag a component onto a grid cell.",font,B(630,120,350,28));
+   int k=0;foreach(var definition in WizardryMod.Registry.All){var id=definition.Id;int index=k++;var b=B(630+(index%3)*115,162+(index/3)*25,105,22);palette[id]=b;c.AddSmallButton(id=="duration"?"Duration [M]":Title(id),()=>true,b);}
+   c.AddInset(B(630,368,340,2),1);
+   var current=Current;
+   c.AddStaticText(current==null?$"CELL {selected/5+1}, {selected%5+1} — Empty":$"CELL {selected/5+1}, {selected%5+1} — {Title(current.Id)}",font,B(630,380,340,28));
+   if(current!=null&&WizardryMod.Registry.TryGet(current.Id,out var def)){
+    int y=415;foreach(var prop in def.Properties){var p=prop;int val=def.Value(current,p.Id);string label=p.Options!=null?p.Options[val-p.Minimum]:val.ToString();
+     string caption=p.Id switch{"target_type"=>"Target selection","impact_direction"=>"Impact direction","sphere_mode"=>"Mode","damage_kind"=>"Damage kind","move_mode"=>"Direction","gravity_mode"=>"Mode","dig_mode"=>"Drops","block_interaction"=>"Block interaction","duration"=>"Duration (seconds)","siphon_resource"=>"Resource","siphon_mode"=>"Transfer","teleport_mode"=>"Mode","protection_kind"=>"Protection",_=>Title(p.Id)};
+     c.AddStaticText(caption+": "+label,font,B(630,y,245,27));
+     c.AddSmallButton("−",()=>{current.Settings[p.Id]=Math.Max(p.Minimum,def.Value(current,p.Id)-1);Build();return true;},B(885,y,35,27));
+     c.AddSmallButton("+",()=>{current.Settings[p.Id]=Math.Min(p.Maximum,def.Value(current,p.Id)+1);Build();return true;},B(930,y,35,27));y+=42;
+    }
+   }else c.AddStaticText("Drop a component into this cell to begin.",font,B(630,415,340,55));
+   if(current?.Id=="flight"){
+    int p=WizardryMod.Registry["flight"].Value(current,"potence");string hint=p<=3?"Reduces fall damage":p==4?"Slow falling":p<=7?"Jump while falling to glide; Sneak to stop":"Free flight";
+    c.AddStaticText(hint,font,B(630,500,340,43));
+   }
+   if(current?.Id=="dig"){
+    int p=WizardryMod.Registry["dig"].Value(current,"potence");string hint=p==1?"Untiered blocks (dirt, sand, gravel)":p==2?"Wood and untiered blocks":$"Rock and ores through tier {p-2}";
+    c.AddStaticText(hint,font,B(630,510,340,35));
+   }
+   if(current?.Id=="missile")c.AddStaticText("Delivery: 16-block projectile; effects begin on impact.",font,B(630,467,340,65));
+   if(current?.Id=="touch")c.AddStaticText("Delivery: touch a block or creature within 2 metres.",font,B(630,467,340,65));
+   if(current?.Id=="duration")c.AddStaticText("Modifier: place right of a Shape or Effect in the same row.",font,B(630,467,340,65));
+   if(current?.Id=="storage")c.AddStaticText("Dimensional Storage: "+SupportRules.StorageCapacity(WizardryMod.Registry["storage"].Value(current,"potence"))+" slots",font,B(630,467,340,50));
+   c.AddSmallButton("Clear selected cell",()=>{spell.Cells.RemoveAll(x=>x.Row*5+x.Column==selected);Build();return true;},B(22,501,220,32));
+   c.AddStaticText(WizardryMod.Engine.Validate(spell)??$"Wand cost: {WizardryMod.Engine.Cost(spell,.75f):0.##} Mana",font,B(22,565,700,30));
+   c.AddStaticText($"Mana: {state.Mana:0.##}/{state.MaxMana:0.##}",font,B(760,565,215,30));
+   c.AddSmallButton("Save to wand",Save,B(22,606,160,32));c.AddSmallButton("Reset",()=>{CancelDrag();spell=Engine.Starter();name=spell.Name;Build();return true;},B(200,606,110,32));c.AddSmallButton("Close",()=>{TryClose();return true;},B(865,606,110,32));
+   SingleComposer=c.Compose();SingleComposer.GetTextInput("name").SetValue(name);
+  }finally{rebuilding=false;}
  }
  private bool Save(){spell.Name=name.Trim();if(WizardryMod.Engine.Validate(spell)!=null){Build();return true;}send(new Request{Action="save",SpellJson=Engine.Encode(spell),Revision=state.Revision});return true;}
  public void Update(State s){state=s;if(s.Message=="Written spell saved to wand."){TryClose();return;}Build();}

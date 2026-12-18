@@ -1,0 +1,1 @@
+{"code":"actor","class":"ProbeActor","hitboxSize":{"x":0.6,"y":6},"client":{"renderer":null,"behaviors":[]},"server":{"behaviors":[{"code":"health","maxhealth":100}]}}
