@@ -8,8 +8,6 @@ python3 - <<'PY'
 import pathlib,zipfile
 p=pathlib.Path('.')
 with zipfile.ZipFile('dist/vs_syntactic_wizardry_0.03-mod.zip','w',zipfile.ZIP_DEFLATED) as z:
- for f in [p/'assets',*sorted(p.glob('assets/**/*'))]:
-  if f.is_dir():z.write(f,f.as_posix()+'/')
  for f in [p/'modinfo.json',p/'modicon.png',*sorted(p.glob('assets/**/*'))]:
   if f.is_file():z.write(f,f.as_posix())
  z.write('bin/Release/net10.0/SyntacticWizardry.dll','SyntacticWizardry.dll')
