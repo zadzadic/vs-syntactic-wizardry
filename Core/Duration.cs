@@ -6,7 +6,7 @@ public sealed class DurationDefinition:Definition {
 }
 public static class DurationRules {
  public static bool Repeats(string id)=>id is "dig" or "gravity" or "damage" or "restore" or "move" or "siphon" or "light" or "protection" or "flight";
- public static bool Supports(string id)=>Repeats(id);
+ public static bool Supports(string id)=>Repeats(id)||id=="temporary_block";
  public static ExecutionContext Freeze(ExecutionContext c,Engine engine){
   var spell=engine.Decode(Engine.Encode(c.Spell));var cell=spell.Cells.Single(x=>x.Row==c.Cell.Row&&x.Column==c.Cell.Column);
   return c with {Spell=spell,Cell=cell,Parent=c.Parent with {Voxels=new HashSet<Voxel>(c.Parent.Voxels)},Replaying=true};

@@ -1,0 +1,27 @@
+{
+  "code": "temporaryblock",
+  "class": "WizardryTemporaryBlock",
+  "entityClass": "WizardryTemporaryBlock",
+  "drawtype": "Cube",
+  "renderpass": "Transparent",
+  "blockmaterial": "Glass",
+  "resistance": -1,
+  "replaceable": 0,
+  "lightAbsorption": 0,
+  "sideopaque": {
+    "all": false
+  },
+  "sidesolid": {
+    "all": true
+  },
+  "sideao": {
+    "all": false
+  },
+  "textures": {
+    "all": {
+      "base": "syntacticwizardry:entity/rune"
+    }
+  },
+  "drops": [],
+  "creativeinventory": {}
+}

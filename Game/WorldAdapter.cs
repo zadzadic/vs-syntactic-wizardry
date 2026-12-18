@@ -36,7 +36,7 @@ internal sealed class WorldAdapter(ICoreAPI api,IPlayer player,bool includeOwner
   if(entity?.Entity!=null&&mode!=TargetMode.Blocks){var hit=entity.Entity.Pos.XYZ;return new(V(hit),d,Vector3.UnitY,null,new HashSet<Voxel>(),entity.Entity.EntityId);}
   if(block==null||mode==TargetMode.Entities)return null;
   var b=block.Position;var n=block.Face.Normali;var normal=new Vector3(n.X,n.Y,n.Z)*(inward?-1:1);var origin=new Vector3(b.X+.5f,b.Y+.5f,b.Z+.5f)+(inward?Vector3.Zero:normal);
-  return new(origin,normal,Math.Abs(normal.Y)>.5?-Vector3.UnitZ:Vector3.UnitY,normal,new HashSet<Voxel>{new(b.X,b.Y,b.Z)},null);
+  return new(origin,normal,Math.Abs(normal.Y)>.5?-Vector3.UnitZ:Vector3.UnitY,normal,new HashSet<Voxel>{new(b.X,b.Y,b.Z)},null){BlockOrigin=new(new(b.X,b.Y,b.Z),new Vector3(n.X,n.Y,n.Z))};
  }
  public IEnumerable<long> LivingIn(IReadOnlySet<Voxel> voxels){
   if(voxels.Count==0)yield break;
@@ -53,6 +53,7 @@ internal sealed class WorldAdapter(ICoreAPI api,IPlayer player,bool includeOwner
    if(hit)yield return e.EntityId;
   }
  }
+ public int TemporaryBlock(BlockOrigin source,IReadOnlySet<Voxel> voxels,int milliseconds)=>api.ModLoader.GetModSystem<TemporaryBlockRuntime>().Place(player,source,voxels,milliseconds);
  public int Dig(IReadOnlySet<Voxel> voxels,int potence,DigMode mode)=>new DigRuntime(api).Apply(player,Owner.Pos.Dimension,voxels,potence,mode);
  public bool Damage(long id,int amount){if(!CanDamage(id))return false;var e=api.World.GetEntityById(id);return e.ReceiveDamage(new DamageSource{Source=EnumDamageSource.Player,SourceEntity=Owner,CauseEntity=Owner,Type=EnumDamageType.BluntAttack,DamageTier=0},amount);}
  public bool Restore(long id,float amount){

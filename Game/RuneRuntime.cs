@@ -74,7 +74,7 @@ public sealed class RuneRuntime:ModSystem {
   var up=new Vector3((float)a.GetDouble("swUX"),(float)a.GetDouble("swUY"),(float)a.GetDouble("swUZ"));
   var normal=new Vector3((float)a.GetDouble("swNX"),(float)a.GetDouble("swNY"),(float)a.GetDouble("swNZ"));
   var cell=new Voxel(a.GetInt("swVX"),a.GetInt("swVY"),a.GetInt("swVZ"));
-  var placement=new ShapeResolution(origin,forward,up,normal,new HashSet<Voxel>{cell},target.EntityId,(VectorPolicy)a.GetInt("swPolicy"));
+  var placement=new ShapeResolution(origin,forward,up,normal,new HashSet<Voxel>{cell},target.EntityId,(VectorPolicy)a.GetInt("swPolicy")){BlockOrigin=new(new(cell.X,cell.Y-1,cell.Z),Vector3.UnitY)};
   var world=new WorldAdapter(server,owner,true);
   var area=new HashSet<Voxel>();
   int hits=WizardryMod.Engine.Execute(world,spell,placement,r=>area.UnionWith(r.Voxels),true,a.GetInt("swRow")+1,a.GetInt("swInherited"));

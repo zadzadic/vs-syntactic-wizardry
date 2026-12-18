@@ -21,7 +21,7 @@ public static class DeliveryRules {
   var normal=SpatialGeometry.Unit(outward,Vector3.UnitY);var forward=touch?SpatialGeometry.Unit(direction,Vector3.UnitZ):inward?-normal:normal;
   var frame=!touch&&!inward?new Voxel(cell.X+(int)normal.X,cell.Y+(int)normal.Y,cell.Z+(int)normal.Z):cell;
   var surface=touch?normal:forward;var up=Math.Abs(surface.Y)>.5?-Vector3.UnitZ:Vector3.UnitY;
-  return new(touch?point:SpatialGeometry.Center(frame),forward,up,surface,new HashSet<Voxel>{frame},null);
+  return new(touch?point:SpatialGeometry.Center(frame),forward,up,surface,new HashSet<Voxel>{frame},null){BlockOrigin=new(cell,normal)};
  }
  // Slab intersection returns distance along a normalized ray, including starts inside a hull.
  public static double? Intersect(Vector3 start,Vector3 direction,double length,MoveBox box){

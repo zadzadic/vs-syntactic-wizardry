@@ -1,11 +1,11 @@
-# Syntactic Wizardry — Vintage Story 0.02
+# Syntactic Wizardry — Vintage Story 0.03
 
-Spellcasting development build for Vintage Story 1.22.x and .NET 10, tested against 1.22.7. Includes 24 components: delivery and area shapes, utility and combat effects, Dig with Standard/Feather drops, and Duration. Touch has a fixed 2-metre reach. Minecraft reference: Syntactic Wizardry v0.3.98. Archive version: 0.02; modinfo version: 0.0.2.
+Spellcasting development build for Vintage Story 1.22.x and .NET 10, tested against 1.22.7. Includes 25 components: delivery and area shapes, utility and combat effects, Dig with Standard/Feather drops, and Duration. Touch has a fixed 2-metre reach. Minecraft reference: Syntactic Wizardry v0.3.98. Archive version: 0.03; modinfo version: 0.0.3. Temporary Block is a development feature pending in-game validation.
 
-Download the [installable mod ZIP](releases/vs_syntactic_wizardry_0.02-mod.zip) or the [development source ZIP](releases/vs_syntactic_wizardry_0.02-development.zip). Install only the mod ZIP in your Vintage Story Mods folder. See [build checksums and packaging details](releases/README.md).
+For the previous 0.02 release, download the [installable mod ZIP](releases/vs_syntactic_wizardry_0.02-mod.zip) or the [development source ZIP](releases/vs_syntactic_wizardry_0.02-development.zip). Install only the mod ZIP in your Vintage Story Mods folder. See [build checksums and packaging details](releases/README.md).
 
 ## Build on Linux
-Install the .NET 10 SDK and Vintage Story 1.22.x. Set `export VINTAGE_STORY=/absolute/path/to/vintagestory` (directory containing VintagestoryAPI.dll). Run `./build.sh`. Copy `dist/vs_syntactic_wizardry_0.02-mod.zip` to the game's Mods directory. Run core tests with `dotnet run --project tests/CoreTests.csproj`.
+Install the .NET 10 SDK and Vintage Story 1.22.x. Set `export VINTAGE_STORY=/absolute/path/to/vintagestory` (directory containing VintagestoryAPI.dll). Run `./build.sh`. Copy `dist/vs_syntactic_wizardry_0.03-mod.zip` to the game's Mods directory. Run core tests with `dotnet run --project tests/CoreTests.csproj`.
 
 ## Test workflow
 In a creative test world, obtain Wizardry Wand from creative inventory. Hold it, press J, and drag Target or Damage from the component palette onto a grid cell. Click a grid cell to edit its settings. The starter plan is Target (Entities) → Damage (Physical, Potence 1). Save to the wand, close the dialog, aim at a creature, right-click. Confirm health changes, Mana cost, cooldown, misses and wall occlusion. Restart and confirm the wand retains its spell. Test two players and PvP disabled. Try malformed/invalid plans and low Mana. No survival crafting recipe yet.
@@ -139,3 +139,30 @@ The frozen spell rows below the Rune are stored on the rune, so later wand edits
 
 ## Chain shape
 Chain is a Shape delivery costing 3 Mana per Potence (Potence 1–10, default 1). It begins like Missile: a 16-block, 30 blocks/second cyan projectile with Outward/Inward impact direction, applying the frozen rows below on its first block or living-entity collision. After striking a living target it flies on to the next eligible creature within 5 metres; Potence sets the number of extra targets (Potence 1 reaches two creatures in total). Selection chooses the nearest creature, prioritising any creature the chain has not struck yet and only returning to a struck creature when no fresh one is in range. Each hop resets the five-second timeout, stops if the chosen target disappears, and uses the same native collision checks. Explicit delivery targeting applies to every struck target. Core tests cover definition, validation, preview safety, frozen continuation, 5-metre range, nearest selection and un-struck priority; projectile homing and multiplayer presentation still need an in-game check.
+
+
+## Temporary Block (0.03)
+An Effect that generates solid, translucent cubes using the material of the block
+actually struck by its delivery Shape. A block contact is required; creature-only
+delivery and free-floating points do not supply a material. Target, Touch, projectile
+block impacts and ground-triggered Runes preserve the relevant contact. Area Shapes
+following a block contact retain that contact.
+
+- Form: Box (Height, Width, Length) or Dome (Radius), all integer ranges 1–10.
+  Box length projects outward from the touched face, width/height span that face.
+  Dome is an upright hemisphere centered on the first adjacent cell.
+- Fill: Full or Hollow. A hollow Box has six one-block-thick sides. A hollow Dome
+  has only the curved shell, not a solid floor.
+- Only loaded air cells with build permission are placed. Existing solids and
+  fluids are not replaced. Each generated cube has no mining drops, no inherited
+  block behaviors and cannot be moved through the normal Move/Gravity logic.
+- Lifetime: 10 real-time seconds plus attached/inherited Duration (up to 70 total).
+  Duration does not regenerate the volume. Expired blocks in unloaded chunks are
+  removed on reload. Recasting does not overwrite existing temporary blocks.
+- Provisional effect cost: 3 mana plus 1 per started 64 proposed cubes, before
+  the normal wand multiplier. The cost uses the configured geometry.
+- Visuals: 45% alpha copies of composed source textures in a transparent chunk
+  pass. Irregular source blocks produce full cubes, not copies of inventories
+  or interactive geometry. Texture selection prefers face-specific/side/all keys.
+- Validation: Core geometry and duration regression tests are included. Client
+  texture rendering, native collisions, placement and expiry require game testing.

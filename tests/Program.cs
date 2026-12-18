@@ -211,8 +211,37 @@ int digs=digWorld.DigCalls;engine.Execute(digWorld,digSpell,root,applyEffects:fa
 var noContact=new Spell{Name="no blocks",Cells=new(){new(){Row=0,Id="touch",Settings=new(){{"target_type",1}}},new(){Row=1,Id="dig"}}};Check(engine.Execute(digWorld,noContact,root)==0&&digWorld.DigCalls==digs,"direct creature contact cannot dig terrain");
 digSpell.Cells.Add(new(){Row=1,Column=1,Id="duration",Settings=new(){{"duration",2}}});Check(engine.Validate(digSpell)==null,"Duration can sustain Dig in a fixed shape");engine.Execute(digWorld,digSpell,root);int once=digWorld.DigCalls;digWorld.Queue.Tick(50);Check(digWorld.DigCalls==once+1,"Duration reapplies Dig for newly placed blocks");
 var deliveredDig=new Spell{Name="missile dig",Cells=new(){new(){Row=0,Id="missile"},new(){Row=1,Id="dig",Settings=new(){{"potence",3},{"dig_mode",1}}}}};var digDelivery=new Fake();engine.Execute(digDelivery,deliveredDig,root);Check(digDelivery.DigCalls==0,"Missile Dig waits for impact");digDelivery.Pending.Single()(DeliveryRules.Block(new Vector3(3,0,0),Vector3.UnitX,new Voxel(3,0,0),-Vector3.UnitX,false,true));Check(digDelivery.DigCalls==1&&digDelivery.DigMode==DigMode.Feather&&digDelivery.DugVoxels==1,"Missile impact delivers Feather Dig");
+// Temporary block geometry, contact inheritance, editor settings and one-shot Duration.
+var temp=(TemporaryBlockDefinition)reg["temporary_block"];
+var sourceBlock=new BlockOrigin(new Voxel(10,10,10),Vector3.UnitY);
+var tempCell=new Cell{Id="temporary_block",Row=1,Settings=new(){{"width",3},{"height",3},{"length",3}}};
+var fullBox=temp.Volume(tempCell,sourceBlock);
+Check(fullBox.Count==27&&fullBox.Min(v=>v.Y)==11&&fullBox.Max(v=>v.Y)==13,"temporary box projects from touched face");
+Check(!fullBox.Contains(sourceBlock.Cell),"temporary box never includes its origin block");
+tempCell.Settings["fill"]=1;
+Check(temp.Volume(tempCell,sourceBlock).Count==26&&!temp.Volume(tempCell,sourceBlock).Contains(new(10,12,10)),"hollow box omits only interior");
+tempCell.Settings["form"]=1;tempCell.Settings["radius"]=3;
+Check(!temp.Visible(tempCell,"height")&&temp.Visible(tempCell,"radius"),"Dome hides box dimensions");
+var shell=temp.Volume(tempCell,sourceBlock);
+Check(!shell.Contains(new(10,11,10))&&shell.Contains(new(13,11,10))&&shell.Contains(new(10,14,10))&&shell.All(v=>v.Y>=11),"hollow dome has rim, roof, open bottom and no lower half");
+tempCell.Settings["fill"]=0;
+Check(temp.Volume(tempCell,sourceBlock).Contains(new(10,11,10)),"full dome includes the base");
+Check(TemporaryBlockRules.Volume(new(new(0,0,0),-Vector3.UnitX),TemporaryForm.Box,TemporaryFill.Full,2,4,5,1).Count==40,"box dimensions are exact for even sizes");
+Check(TemporaryBlockRules.Lifetime(0)==10000&&TemporaryBlockRules.Lifetime(2000)==12000,"duration adds to default, not replaces");
+var tempSpell=new Spell{Name="Temporary Dome",Cells=new(){new(){Row=0,Id="missile"},tempCell,new(){Row=1,Column=1,Id="duration",Settings=new(){{"duration",2}}}}};
+Check(engine.Validate(tempSpell)==null&&DurationRules.Supports("temporary_block")&&!DurationRules.Repeats("temporary_block"),"temporary block accepts Duration without repeating");
+var tempWorld=new Fake();engine.Execute(tempWorld,tempSpell,root);
+Check(tempWorld.TempCalls==0,"missile has not yet hit");
+tempWorld.Pending.Single()(DeliveryRules.Block(new Vector3(3,0,0),Vector3.UnitX,new Voxel(3,0,0),-Vector3.UnitX,false,false));
+Check(tempWorld.TempCalls==1&&tempWorld.TempMilliseconds==12000&&tempWorld.TempSource?.Cell==new Voxel(3,0,0)&&tempWorld.Queue.Count==0,"outward missile retains origin and adds Duration once");
+var entityTemp=new Fake();engine.Execute(entityTemp,tempSpell,root);
+entityTemp.Pending.Single()(DeliveryRules.Entity(Vector3.Zero,Vector3.UnitX,1));
+Check(entityTemp.TempCalls==0,"entity-only contact has no source block");
+tempCell.Settings["radius"]=11;Check(engine.Validate(tempSpell)!=null,"reject radius outside 1–10");tempCell.Settings["radius"]=3;
 Console.WriteLine("Core tests passed");
 class Fake:ISpellWorld {
+ public int TempCalls,TempMilliseconds; public BlockOrigin? TempSource;
+ public int TemporaryBlock(BlockOrigin source,IReadOnlySet<Voxel> voxels,int milliseconds){TempCalls++;TempMilliseconds=milliseconds;TempSource=source;return voxels.Count;}
  public int DigCalls,DugVoxels,DigPotence;public DigMode DigMode;
  public int Dig(IReadOnlySet<Voxel> voxels,int potence,DigMode mode){DigCalls++;DugVoxels=voxels.Count;DigPotence=potence;DigMode=mode;return voxels.Count;}
 

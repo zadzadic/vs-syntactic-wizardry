@@ -8,7 +8,7 @@ public record Property(string Id, int Minimum, int Maximum, int Default, string[
 public sealed class Cell { public int Row {get;set;} public int Column {get;set;} public string Id {get;set;}=""; public Dictionary<string,int> Settings {get;set;}=new(); }
 public sealed class Spell { public int Schema {get;set;}=1; public string Name {get;set;}="Untitled"; public List<Cell> Cells {get;set;}=new(); }
 public record Voxel(int X,int Y,int Z);
-public record ShapeResolution(Vector3 Origin,Vector3 Forward,Vector3 Up,Vector3? SurfaceNormal,IReadOnlySet<Voxel> Voxels,long? DirectEntity,VectorPolicy Policy=VectorPolicy.Forward);
+public record ShapeResolution(Vector3 Origin,Vector3 Forward,Vector3 Up,Vector3? SurfaceNormal,IReadOnlySet<Voxel> Voxels,long? DirectEntity,VectorPolicy Policy=VectorPolicy.Forward) { public BlockOrigin? BlockOrigin {get;init;} }
 public interface ISpellWorld {
  ShapeResolution? Trace(ShapeResolution parent, TargetMode mode, bool inward, double range, Func<long,bool> accepts);
  ShapeResolution? Touch(ShapeResolution parent,TargetMode mode)=>null;
@@ -22,6 +22,7 @@ public interface ISpellWorld {
  bool IsLiving(long id);
  IEnumerable<long> LivingIn(IReadOnlySet<Voxel> voxels);
  bool Damage(long id,int amount);
+ int TemporaryBlock(BlockOrigin source,IReadOnlySet<Voxel> voxels,int milliseconds)=>0;
  int Dig(IReadOnlySet<Voxel> voxels,int potence,DigMode mode)=>0;
  bool CanDamage(long id)=>IsLiving(id);
  bool CanRestore(long id)=>IsLiving(id);
@@ -70,7 +71,7 @@ public sealed class DamageDefinition : Definition {
 }
 public sealed class Registry {
  private readonly Dictionary<string,Definition> definitions=new(StringComparer.Ordinal);
- public Registry(){Register(new TargetDefinition());Register(new SphereDefinition());Register(new BoxDefinition());Register(new CircleDefinition());Register(new ConeDefinition());Register(new TriangleDefinition());Register(new FloatingDefinition());Register(new DamageDefinition());Register(new RestoreDefinition());Register(new MoveDefinition());Register(new LightDefinition());Register(new SiphonDefinition());Register(new MarkDefinition());Register(new TeleportDefinition());Register(new ProtectionDefinition());Register(new FlightDefinition());Register(new StorageDefinition());Register(new GravityDefinition());Register(new DurationDefinition());Register(new MissileDefinition());Register(new ChainDefinition());Register(new TouchDefinition());Register(new RuneDefinition());Register(new DigDefinition());}
+ public Registry(){Register(new TargetDefinition());Register(new SphereDefinition());Register(new BoxDefinition());Register(new CircleDefinition());Register(new ConeDefinition());Register(new TriangleDefinition());Register(new FloatingDefinition());Register(new DamageDefinition());Register(new RestoreDefinition());Register(new MoveDefinition());Register(new LightDefinition());Register(new SiphonDefinition());Register(new MarkDefinition());Register(new TeleportDefinition());Register(new ProtectionDefinition());Register(new FlightDefinition());Register(new StorageDefinition());Register(new GravityDefinition());Register(new DurationDefinition());Register(new MissileDefinition());Register(new ChainDefinition());Register(new TouchDefinition());Register(new RuneDefinition());Register(new DigDefinition());Register(new TemporaryBlockDefinition());}
  public void Register(Definition d)=>definitions.Add(d.Id,d);
  public bool TryGet(string id,out Definition d)=>definitions.TryGetValue(id,out d!);
  public Definition this[string id]=>definitions[id];
@@ -99,7 +100,7 @@ public sealed class Engine(Registry registry) {
     if(owner==null||registry[owner.Id].Kind==ComponentKind.Modifier)return "Place one Duration to the right of a Shape or Effect in the same row.";
    }
    if(registry[main[0].Id].Kind==ComponentKind.Shape){int attached=DurationRules.Attached(registry,spell,main[0]);if(attached>0)inherited=attached;}
-   else foreach(var effect in main)if((DurationRules.Attached(registry,spell,effect)>0||inherited>0)&&!DurationRules.Supports(effect.Id))return "Duration supports Dig, Gravity, Damage, Restore, Move, Siphon, Light, Protection and Flight.";
+   else foreach(var effect in main)if((DurationRules.Attached(registry,spell,effect)>0||inherited>0)&&!DurationRules.Supports(effect.Id))return "Duration supports Dig, Gravity, Damage, Restore, Move, Siphon, Light, Protection, Flight and Temporary Block.";
   }
   if(rows[^1].All(c=>registry[c.Id].Kind!=ComponentKind.Effect))return "Last row must contain Effects.";
   return null;

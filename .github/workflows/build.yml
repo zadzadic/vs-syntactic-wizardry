@@ -31,16 +31,16 @@ jobs:
       - name: Compile and package
         run: bash build.sh
       - name: Package development source
-        run: git archive --format=zip --output=dist/vs_syntactic_wizardry_0.02-development.zip HEAD
+        run: git archive --format=zip --output=dist/vs_syntactic_wizardry_0.03-development.zip HEAD
       - name: Upload development source
         uses: actions/upload-artifact@v4
         with:
-          name: vs_syntactic_wizardry_0.02-development
-          path: dist/vs_syntactic_wizardry_0.02-development.zip
+          name: vs_syntactic_wizardry_0.03-development
+          path: dist/vs_syntactic_wizardry_0.03-development.zip
           if-no-files-found: error
       - name: Upload installable mod
         uses: actions/upload-artifact@v4
         with:
-          name: vs_syntactic_wizardry_0.02-mod
-          path: dist/vs_syntactic_wizardry_0.02-mod.zip
+          name: vs_syntactic_wizardry_0.03-mod
+          path: dist/vs_syntactic_wizardry_0.03-mod.zip
           if-no-files-found: error
