@@ -86,6 +86,7 @@ internal sealed class WorldAdapter(ICoreAPI api,IPlayer player,bool includeOwner
  public int Flight(ShapeResolution area,int potence,float seconds,bool caster)=>api.ModLoader.GetModSystem<SupportRuntime>().Flight(player,area,potence,seconds,caster);
  public void Sustain(SyntacticWizardry.Core.ExecutionContext context,Definition effect)=>api.ModLoader.GetModSystem<EffectsRuntime>().Sustain(player,context,effect);
  public int Gravity(ShapeResolution area,bool repel,int potence,bool blocks,bool caster,int milliseconds=0)=>api.ModLoader.GetModSystem<EffectsRuntime>().Gravity(this,player,area,repel,potence,blocks,caster,milliseconds);
+ public int Alter(ShapeResolution area,AlterAbility ability,int potence,int milliseconds,bool caster)=>api.ModLoader.GetModSystem<AlterRuntime>().Apply(player,area,ability,potence,milliseconds,caster);
  public int Storage(ShapeResolution area,int potence,bool caster)=>api.ModLoader.GetModSystem<StorageRuntime>().Open(player,area,potence,caster);
 
 }
