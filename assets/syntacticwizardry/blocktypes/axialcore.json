@@ -23,5 +23,25 @@
     {
       "name": "Animatable"
     }
-  ]
+  ],
+  "textures": {
+    "blue": {
+      "base": "game:block/glass/blue"
+    },
+    "cupronickel1": {
+      "base": "game:block/metal/sheet/cupronickel1"
+    },
+    "gold1": {
+      "base": "game:block/metal/sheet/gold1"
+    },
+    "lead": {
+      "base": "game:block/metal/tarnished/lead"
+    },
+    "green": {
+      "base": "game:block/glass/green"
+    },
+    "copper1": {
+      "base": "game:block/metal/sheet/copper1"
+    }
+  }
 }

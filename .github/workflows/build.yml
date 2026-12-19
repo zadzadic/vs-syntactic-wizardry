@@ -31,22 +31,22 @@ jobs:
       - name: Compile and package
         run: bash build.sh
       - name: Package development source
-        run: git archive --format=zip --output=dist/vs_syntactic_wizardry_0.09-development.zip HEAD
+        run: git archive --format=zip --output=dist/vs_syntactic_wizardry_0.10-development.zip HEAD
       - name: Upload development source
         uses: actions/upload-artifact@v4
         with:
-          name: vs_syntactic_wizardry_0.09-development
-          path: dist/vs_syntactic_wizardry_0.09-development.zip
+          name: vs_syntactic_wizardry_0.10-development
+          path: dist/vs_syntactic_wizardry_0.10-development.zip
           if-no-files-found: error
       - name: Upload installable mod
         uses: actions/upload-artifact@v4
         with:
-          name: vs_syntactic_wizardry_0.09-mod
-          path: dist/vs_syntactic_wizardry_0.09-mod.zip
+          name: vs_syntactic_wizardry_0.10-mod
+          path: dist/vs_syntactic_wizardry_0.10-mod.zip
           if-no-files-found: error
       - name: Publish direct installable ZIP
         if: github.event_name == 'push' && github.ref == 'refs/heads/axialcore'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create v0.0.9-axialcore --target "$GITHUB_SHA" --title "Vintage Story v0.09" --notes "Axial Core test block." --prerelease dist/vs_syntactic_wizardry_0.09-mod.zip dist/vs_syntactic_wizardry_0.09-development.zip
+          gh release create v0.0.10-axialcore --target "$GITHUB_SHA" --title "Vintage Story v0.10" --notes "Axial Core vanilla texture namespace fix." --prerelease dist/vs_syntactic_wizardry_0.10-mod.zip dist/vs_syntactic_wizardry_0.10-development.zip
