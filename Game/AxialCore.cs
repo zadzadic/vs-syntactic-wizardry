@@ -6,12 +6,18 @@ public sealed class AxialCore : BlockEntity {
  public override void Initialize(ICoreAPI api) {
   base.Initialize(api);
   if(api is not ICoreClientAPI capi)return;
+  capi.ModLoader.GetModSystem<DimensionalAnchorSystem>().TrackAxialCore(Pos);
   var anim=GetBehavior<Vintagestory.GameContent.BEBehaviorAnimatable>()?.animUtil;
   if(anim!=null){
    anim.InitializeAnimator(Block.Code.ToString(),null,null,new Vec3f(0,0,0));
    anim.StartAnimation(new AnimationMetaData{Animation="xidle",Code="xidle",AnimationSpeed=1});
   }
  }
+ private void UntrackTendril() {
+  if(Api is ICoreClientAPI capi) capi.ModLoader.GetModSystem<DimensionalAnchorSystem>().UntrackAxialCore(Pos);
+ }
+ public override void OnBlockRemoved() { UntrackTendril(); base.OnBlockRemoved(); }
+ public override void OnBlockUnloaded() { UntrackTendril(); base.OnBlockUnloaded(); }
 }
 
 public sealed class BlockAxialCore : Block {

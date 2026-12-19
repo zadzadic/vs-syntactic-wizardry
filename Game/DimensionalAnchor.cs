@@ -79,6 +79,8 @@ public sealed class DimensionalAnchorSystem : ModSystem
 
     internal void Track(BlockPos position) => renderer?.Track(position);
     internal void Untrack(BlockPos position) => renderer?.Untrack(position);
+    internal void TrackAxialCore(BlockPos position) => renderer?.TrackAxialCore(position);
+    internal void UntrackAxialCore(BlockPos position) => renderer?.UntrackAxialCore(position);
 
     public override void Dispose()
     {
@@ -124,6 +126,8 @@ internal sealed class AnchorRiftRenderer : IRenderer
 {
     private readonly ICoreClientAPI api;
     private readonly HashSet<BlockPos> anchors = new();
+    private readonly HashSet<BlockPos> axialCores = new();
+    private readonly MeshRef?[] tendrilMeshes = new MeshRef?[12];
     private readonly Matrixf transform = new();
     private MeshRef? quad;
     private IShaderProgram? fallback;
@@ -186,25 +190,87 @@ internal sealed class AnchorRiftRenderer : IRenderer
         return fallback;
     }
 
+    internal void TrackAxialCore(BlockPos pos)
+    {
+        lock (axialCores) axialCores.Add(pos.Copy());
+    }
+
+    internal void UntrackAxialCore(BlockPos pos)
+    {
+        lock (axialCores) axialCores.Remove(pos);
+    }
+
+    // A continuous ribbon with UVs passing through the opaque center of the
+    // game's Rift shader. The actual shader supplies its original color, noise,
+    // scene sampling, feathered edges and depth rejection; no copied GLSL.
+    private MeshRef GetTendril(int variant)
+    {
+        if (tendrilMeshes[variant] != null) return tendrilMeshes[variant]!;
+        const int steps = 24;
+        int vertices = (steps + 1) * 2;
+        var mesh = new MeshData(vertices, steps * 6, true, false, true, true);
+        mesh.xyz = new float[vertices * 3];
+        mesh.uv = new float[vertices * 2];
+        mesh.rgba = new byte[vertices * 4];
+        mesh.indices = new int[steps * 6];
+        var random = new Random(1031 + 137 * variant);
+        float phase = (float)(random.NextDouble() * Math.PI * 2);
+        float phase2 = (float)(random.NextDouble() * Math.PI * 2);
+        for (int i = 0; i <= steps; i++)
+        {
+            float t = i / (float)steps;
+            float taper = MathF.Sin(t * MathF.PI);
+            float center = taper * (.14f * MathF.Sin(t * 9f + phase) + .043f * MathF.Sin(t * 31f + phase2));
+            float width = .055f * (.20f + .80f * taper);
+            // Fade only at the axial tips. Across the strip the Rift's own
+            // radial falloff makes the sides translucent.
+            float v = t < .12f ? .5f * t / .12f : t > .88f ? .5f + .5f * (t - .88f) / .12f : .5f;
+            for (int side = 0; side < 2; side++)
+            {
+                int j = i * 2 + side;
+                mesh.xyz[j * 3] = center + (side == 0 ? -width : width);
+                mesh.xyz[j * 3 + 1] = t;
+                mesh.xyz[j * 3 + 2] = 0;
+                mesh.uv[j * 2] = side;
+                mesh.uv[j * 2 + 1] = v;
+                for (int channel = 0; channel < 4; channel++) mesh.rgba[j * 4 + channel] = 255;
+            }
+            if (i == steps) continue;
+            int k = i * 6, n = i * 2;
+            mesh.indices[k] = n; mesh.indices[k+1] = n+1; mesh.indices[k+2] = n+3;
+            mesh.indices[k+3] = n; mesh.indices[k+4] = n+3; mesh.indices[k+5] = n+2;
+        }
+        mesh.VerticesCount = vertices;
+        mesh.IndicesCount = steps * 6;
+        return tendrilMeshes[variant] = api.Render.UploadMesh(mesh);
+    }
+
     public void OnRenderFrame(float dt, EnumRenderStage stage)
     {
         BlockPos[] positions;
         lock (anchors) positions = anchors.ToArray();
-        if (positions.Length == 0 || api.World.Player?.Entity == null) return;
+        BlockPos[] cores;
+        lock (axialCores) cores = axialCores.ToArray();
+        if (api.World.Player?.Entity == null) return;
+        elapsed = (elapsed + dt) % 628.3185f;
+        if (positions.Length == 0 && cores.Length == 0) return;
 
         var viewer = api.World.Player.Entity.Pos;
         var nearby = positions.Where(p => p.dimension == viewer.Dimension
             && (p.X+.5-viewer.X)*(p.X+.5-viewer.X)
             + (p.Y+.5-viewer.Y)*(p.Y+.5-viewer.Y)
             + (p.Z+.5-viewer.Z)*(p.Z+.5-viewer.Z) < RenderRange*RenderRange).ToArray();
-        if (nearby.Length == 0) return;
+        var nearbyCores = cores.Where(p => p.dimension == viewer.Dimension
+            && (p.X+.5-viewer.X)*(p.X+.5-viewer.X)
+            + (p.Y+.5-viewer.Y)*(p.Y+.5-viewer.Y)
+            + (p.Z+.5-viewer.Z)*(p.Z+.5-viewer.Z) < 32*32).ToArray();
+        if (nearby.Length == 0 && nearbyCores.Length == 0) return;
 
         try
         {
             var shader = FindShader();
             if (shader == null) return;
             quad ??= api.Render.UploadMesh(QuadMeshUtil.GetQuad());
-            elapsed = (elapsed + dt) % 628.3185f;
             var frame = api.Render.FrameBuffers[(int)EnumFrameBuffer.Primary];
             api.Render.GLDepthMask(false);
             try
@@ -242,6 +308,40 @@ internal sealed class AnchorRiftRenderer : IRenderer
                     shader.Uniform("riftIndex", 1);
                     api.Render.RenderMesh(quad);
                 }
+
+                // Each core has its own phase and interval. The strip shoots out
+                // from the cap, briefly spans the gap, then thins away.
+                foreach (var p in nearbyCores)
+                {
+                    uint hash = unchecked((uint)(p.X * 73856093 ^ p.Y * 19349663 ^ p.Z * 83492791 ^ p.dimension * 48611));
+                    float interval = 3.2f + (hash % 23) * .11f;
+                    float time = elapsed + (hash % 997) * .013f;
+                    int cycle = (int)(time / interval);
+                    float age = time - cycle * interval;
+                    const float duration = .62f;
+                    if (age >= duration) continue;
+                    float grow = Math.Clamp(age / .16f, .01f, 1f);
+                    float fade = Math.Clamp((duration - age) / .20f, .01f, 1f);
+                    int variant = (int)((hash + (uint)cycle) % (uint)tendrilMeshes.Length);
+                    float x = (float)(p.X + .5 - viewer.X);
+                    float y = (float)(p.Y + 6.35 / 16.0 - viewer.Y);
+                    float z = (float)(p.Z + .5 - viewer.Z);
+                    float horizontal = MathF.Sqrt(x*x + z*z);
+                    float c = horizontal > .0001f ? -z / horizontal : 1f;
+                    float s = horizontal > .0001f ? x / horizontal : 0f;
+                    transform.Identity();
+                    transform.Translate(x, y, z);
+                    var m = transform.Values;
+                    m[0] = c; m[2] = s; m[8] = -s; m[10] = c;
+                    // Model center is at 26.4/16 above the block; xidle bobs
+                    // by half a model unit about this point.
+                    transform.Scale(fade, (26.4f - 6.35f) / 16f * grow, fade);
+                    transform.ReverseMul(api.Render.CameraMatrixOriginf);
+                    shader.UniformMatrix("modelViewMatrix", transform.Values);
+                    shader.Uniform("worldPos", new Vec4f(x,y,z,0));
+                    shader.Uniform("riftIndex", (int)(hash % 1024));
+                    api.Render.RenderMesh(GetTendril(variant));
+                }
             }
             finally
             {
@@ -263,6 +363,8 @@ internal sealed class AnchorRiftRenderer : IRenderer
     {
         api.Event.ReloadShader -= ReloadShader;
         lock (anchors) anchors.Clear();
+        lock (axialCores) axialCores.Clear();
+        foreach (var mesh in tendrilMeshes) mesh?.Dispose();
         quad?.Dispose();
         quad = null;
         // The registered file program is owned by the shader registry.
