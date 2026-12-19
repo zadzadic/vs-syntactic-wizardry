@@ -53,7 +53,7 @@ internal sealed class CoreRiftRenderer : IRenderer {
    float r=j/(float)rings,a=i*(float)(2*Math.PI/n);
    int k=j*(n+1)+i;
    float x=r*(float)Math.Cos(a),y=r*(float)Math.Sin(a);
-   xyz[k*3]=x*.109375f;xyz[k*3+1]=y*.109375f;xyz[k*3+2]=0;
+   xyz[k*3]=x*.109375f;xyz[k*3+1]=y*.109375f;xyz[k*3+2]=-.18f*(1-r);
    uv[k*2]=.5f+.5f*x;uv[k*2+1]=.5f+.5f*y;
   }
   int p=0;
@@ -77,6 +77,8 @@ internal sealed class CoreRiftRenderer : IRenderer {
   try{
    prog.UniformMatrix("projectionMatrix",capi.Render.CurrentProjectionMatrix);
    prog.Uniform("counter",elapsed);
+   prog.BindTexture2D("primaryFb",capi.Render.FrameBuffers[(int)EnumFrameBuffer.Primary].ColorTextureIds[0],0);
+   prog.Uniform("invFrameSize",1f/capi.Render.FrameWidth,1f/capi.Render.FrameHeight);
    float bob=.5f/16*(float)Math.Sin(elapsed*Math.PI/4);
    Draw(prog,dx,dy+bob,dz+.015f,1,1,0);
   }finally{prog.Stop();capi.Render.GLDepthMask(true);capi.Render.GlEnableCullFace();}
