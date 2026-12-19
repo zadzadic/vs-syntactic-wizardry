@@ -44,10 +44,10 @@ def resolve_item(label):
 save(domain/'recipes/grid/axialcore.json', {
     'ingredientPattern':'_F_,TAT,_C_', 'width':3, 'height':3,
     'ingredients':{
-        'F':{'type':'item','code':resolve_item('flux gap connector')},
-        'T':{'type':'item','code':resolve_item('temporal gear')},
+        'F':{'type':'item','code':'game:jonasparts-connector01'},
+        'T':{'type':'item','code':'game:gear-temporal'},
         'A':{'type':'block','code':'syntacticwizardry:activedimensionalanchor'},
-        'C':{'type':'item','code':resolve_item('copper rod')}
+        'C':{'type':'item','code':'game:metalrod-copper'}
     },
     'output':{'type':'block','code':'syntacticwizardry:axialcore','quantity':1}
 })
