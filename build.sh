@@ -7,11 +7,11 @@ mkdir -p dist
 python3 - <<'PY'
 import pathlib,zipfile
 p=pathlib.Path('.')
-with zipfile.ZipFile('dist/vs_syntactic_wizardry_0.12-mod.zip','w',zipfile.ZIP_DEFLATED) as z:
+with zipfile.ZipFile('dist/vs_syntactic_wizardry_0.13-mod.zip','w',zipfile.ZIP_DEFLATED) as z:
  for f in [p/'modinfo.json',*sorted(p.glob('assets/**/*'))]:
   if f.is_file():z.write(f,f.as_posix())
  z.write('bin/Release/net10.0/SyntacticWizardry.dll','SyntacticWizardry.dll')
-with zipfile.ZipFile('dist/vs_syntactic_wizardry_0.12-mod.zip') as z:
+with zipfile.ZipFile('dist/vs_syntactic_wizardry_0.13-mod.zip') as z:
  import json
  assert z.testzip() is None
  assert json.loads(z.read('modinfo.json'))['modid']=='syntacticwizardry'

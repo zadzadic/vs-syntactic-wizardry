@@ -11,7 +11,6 @@ public sealed class AxialCore : BlockEntity {
   if(AnimUtil==null)return;
   AnimUtil.InitializeAnimator("axialcore",null,null,new Vec3f(0,0,0));
   AnimUtil.StartAnimation(new AnimationMetaData{Animation="xidle",Code="xidle",AnimationSpeed=1});
-  RegisterGameTickListener(Emit,50);
  }
  private float elapsed;
  private void Emit(float dt) {
