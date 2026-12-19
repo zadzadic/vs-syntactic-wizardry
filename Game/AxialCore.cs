@@ -26,10 +26,10 @@ public sealed class AxialCore : BlockEntity {
     double t=i/5.0;
     double nx=(8+side*.65)*(1-t)+ex*t,ny=6.35*(1-t)+ey*t;
     if(i<5){nx+=(Api.World.Rand.NextDouble()-.5)*.8;ny+=(Api.World.Rand.NextDouble()-.5)*.6;}
-    for(int j=0;j<6;j++){
-     double u=j/6.0;
+    for(int j=0;j<10;j++){
+     double u=j/10.0;
      var p=new Vec3d(Pos.X+(px+(nx-px)*u)/16,Pos.Y+(py+(ny-py)*u)/16,Pos.Z+.5);
-     var particles=new SimpleParticleProperties(1,1,ColorUtil.ToRgba(255,140,210,255),p,p,new Vec3f(),new Vec3f(),.09f,0,.12f,.18f,EnumParticleModel.Quad);
+     var particles=new SimpleParticleProperties(1,1,ColorUtil.ToRgba(210,155,65,240),p,p,new Vec3f(),new Vec3f(),.09f,0,.035f,.065f,EnumParticleModel.Quad);
      particles.VertexFlags=255;
      Api.World.SpawnParticles(particles);
     }
