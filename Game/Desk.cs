@@ -1,3 +1,4 @@
+using Vintagestory.API.Client;
 using Vintagestory.API.Common;
 using Vintagestory.API.Server;
 using Vintagestory.API.Datastructures;
@@ -8,7 +9,7 @@ public sealed class BlockDesk : Block {
  internal BlockPos Root(BlockPos pos)=>Part=="left"?pos.Copy():pos.AddCopy(Right(Facing).Opposite);
  internal BlockPos Other(BlockPos root)=>root.AddCopy(Right(Facing));
  string Part => Code.Path.Split('-')[1];
- string Facing => Code.Path.Split('-')[2];
+ internal string Facing => Code.Path.Split('-')[2];
  Block? Find(IWorldAccessor world,string part,string facing) => world.GetBlock(new AssetLocation(Code.Domain,$"desk-{part}-{facing}-{Wood}"));
  static BlockFacing Right(string facing) => facing switch {"north"=>BlockFacing.EAST,"east"=>BlockFacing.SOUTH,"south"=>BlockFacing.WEST,_=>BlockFacing.NORTH};
  public override bool TryPlaceBlock(IWorldAccessor world,IPlayer byPlayer,ItemStack itemstack,BlockSelection blockSel,ref string failureCode) {
@@ -42,6 +43,48 @@ public sealed class BlockDesk : Block {
 
 public sealed class ScribingDesk:BlockEntity {
  private ItemStack? parchment,ink;
+ private sealed class DeskTextures(ICoreClientAPI capi, Shape? shape, Item? item):ITexPositionSource {
+  public Size2i AtlasSize=>capi.BlockTextureAtlas.Size;
+  public TextureAtlasPosition this[string code] {
+   get {
+    AssetLocation? path=null;
+    if(item?.Textures!=null && (item.Textures.TryGetValue(code,out var tex)||item.Textures.TryGetValue("all",out tex)))path=tex?.Baked?.BakedName;
+    if(path==null)shape?.Textures?.TryGetValue(code,out path);
+    path??=new AssetLocation(code);
+    var atlas=capi.BlockTextureAtlas;
+    if(atlas[path] is TextureAtlasPosition existing)return existing;
+    return atlas.GetOrInsertTexture(path,out _,out var pos,null)?pos:atlas.UnknownTexturePosition;
+   }
+  }
+ }
+ public override bool OnTesselation(ITerrainMeshPool mesher,ITesselatorAPI tess){
+  if(Api is not ICoreClientAPI capi || Block is not BlockDesk desk)return base.OnTesselation(mesher,tess);
+  int count=Math.Clamp(parchment?.StackSize??0,0,64);
+  var inkItem=ink?.Item;
+  float angle=desk.Facing switch {"east"=>-GameMath.PIHALF,"south"=>GameMath.PI,"west"=>GameMath.PIHALF,_=>0f};
+  var center=new Vec3f(.5f,0,.5f);
+  if(count>0){
+   var shape=Shape.TryGet(capi,new AssetLocation("syntacticwizardry:shapes/item/parchmentpile.json"));
+   if(shape!=null){
+    tess.TesselateShape("desk parchment",shape,out var mesh,new DeskTextures(capi,shape,null),null,0,0,0,count);
+    mesh.Rotate(center,0,angle,0).Translate(0,1,0);
+    mesher.AddMeshData(mesh);
+   }
+  }
+  if(inkItem!=null){
+   var shape=inkItem.Shape?.Base==null?null:capi.TesselatorManager.GetCachedShape(inkItem.Shape.Base);
+   tess.TesselateItem(inkItem,out var mesh,new DeskTextures(capi,shape,inkItem));
+   if(mesh!=null){
+    var transform=inkItem.Attributes?["groundStorageTransform"].AsObject<ModelTransform>();
+    if(transform!=null){transform.EnsureDefaultValues();mesh.ModelTransform(transform);}
+    mesh.Rotate(center,0,angle,0);
+    var other=desk.Other(Pos);
+    mesh.Translate(other.X-Pos.X,1,other.Z-Pos.Z);
+    mesher.AddMeshData(mesh);
+   }
+  }
+  return base.OnTesselation(mesher,tess);
+ }
  internal bool Ready=>parchment?.StackSize>0&&ink!=null;
  internal string Info=>$"Parchment: {parchment?.StackSize??0}\nQuill and ink: {(ink==null?"missing":"present")}";
  internal void Interact(IServerPlayer p,bool left){
@@ -68,6 +111,6 @@ public sealed class ScribingDesk:BlockEntity {
   parchment!.StackSize--;if(parchment.StackSize==0)parchment=null;MarkDirty(true);return true;
  }
  public override void ToTreeAttributes(ITreeAttribute t){base.ToTreeAttributes(t);if(parchment!=null)t.SetItemstack("parchment",parchment);else t.RemoveAttribute("parchment");if(ink!=null)t.SetItemstack("ink",ink);else t.RemoveAttribute("ink");}
- public override void FromTreeAttributes(ITreeAttribute t,IWorldAccessor w){base.FromTreeAttributes(t,w);parchment=t.GetItemstack("parchment");ink=t.GetItemstack("ink");parchment?.ResolveBlockOrItem(w);ink?.ResolveBlockOrItem(w);}
+ public override void FromTreeAttributes(ITreeAttribute t,IWorldAccessor w){base.FromTreeAttributes(t,w);parchment=t.GetItemstack("parchment");ink=t.GetItemstack("ink");parchment?.ResolveBlockOrItem(w);ink?.ResolveBlockOrItem(w);if(w.Side==EnumAppSide.Client&&Api!=null)Api.World.BlockAccessor.MarkBlockDirty(Pos);}
  public override void OnBlockRemoved(){if(Api?.Side==EnumAppSide.Server)foreach(var s in new[]{parchment,ink})if(s!=null)Api.World.SpawnItemEntity(s,Pos.ToVec3d().Add(.5,1,.5));parchment=ink=null;base.OnBlockRemoved();}
 }
