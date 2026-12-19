@@ -26,6 +26,10 @@ jobs:
           api="$(find "$RUNNER_TEMP/vintagestory" -type f -name VintagestoryAPI.dll -print -quit)"
           test -n "$api"
           echo "VINTAGE_STORY=$(dirname "$api")" >> "$GITHUB_ENV"
+      - name: Inspect parchment assets
+        run: |
+          find "$VINTAGE_STORY/assets" -iname '*parchment*' -o -iname '*quill*'
+          find "$VINTAGE_STORY/assets" -iname '*parchment*.json' -exec sh -c 'echo "$1"; cat "$1"' _ {} \;
       - name: Run spell engine tests
         run: dotnet run --project tests/CoreTests.csproj -c Release
       - name: Compile and package
@@ -45,7 +49,7 @@ jobs:
           path: dist/vs_syntactic_wizardry_0.45-mod.zip
           if-no-files-found: error
       - name: Publish direct installable ZIP
-        if: github.event_name == 'push' && github.ref == 'refs/heads/axialcore'
+        if: false
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
