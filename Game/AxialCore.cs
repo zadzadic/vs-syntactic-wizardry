@@ -81,7 +81,7 @@ internal sealed class CoreRiftRenderer : IRenderer {
    prog.Uniform("invFrameSize",1f/capi.Render.FrameWidth,1f/capi.Render.FrameHeight);
    float bob=.5f/16*(float)Math.Sin(elapsed*Math.PI/4);
    Draw(prog,dx,dy+bob,dz+.015f,1,1,0);
-  }finally{prog.Stop();capi.Render.GLDepthMask(true);capi.Render.GlEnableCullFace();}
+  }finally{prog.BindTexture2D("primaryFb",0,0);prog.Stop();capi.Render.GLDepthMask(true);capi.Render.GlEnableCullFace();}
  }
  private void Draw(IShaderProgram prog,float x,float y,float z,float sx,float sy,int index){
   matrix.Identity();matrix.Translate(x,y,z);matrix.ReverseMul(capi.Render.CameraMatrixOriginf);
