@@ -1,0 +1,60 @@
+{
+  "code": "knifeswitch",
+  "class": "WizardryKnifeSwitch",
+  "entityClass": "WizardryKnifeSwitch",
+  "variantgroups": [
+    {
+      "code": "rock",
+      "loadFromProperties": "game:block/rock"
+    }
+  ],
+  "drawtype": "JSON",
+  "shape": {
+    "base": "block/knifeswitch"
+  },
+  "blockmaterial": "Stone",
+  "resistance": 1,
+  "creativeinventory": {
+    "general": [
+      "*"
+    ]
+  },
+  "sideopaque": {
+    "all": false
+  },
+  "sidesolid": {
+    "all": false
+  },
+  "entityBehaviors": [
+    {
+      "name": "Animatable"
+    }
+  ],
+  "textures": {
+    "base": {
+      "base": "game:block/stone/rock/{rock}"
+    },
+    "copper": {
+      "base": "game:block/metal/sheet/copper1"
+    },
+    "rod": {
+      "base": "game:item/metal/rod/copper"
+    }
+  },
+  "collisionbox": {
+    "x1": 0.375,
+    "y1": 0,
+    "z1": 0,
+    "x2": 0.625,
+    "y2": 0.15,
+    "z2": 1
+  },
+  "selectionbox": {
+    "x1": 0.375,
+    "y1": 0,
+    "z1": 0,
+    "x2": 0.625,
+    "y2": 0.25,
+    "z2": 1
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "ingredientPattern": "CRS",
+  "width": 3,
+  "height": 1,
+  "shapeless": true,
+  "ingredients": {
+    "C": {
+      "type": "item",
+      "code": "game:chisel-*",
+      "isTool": true,
+      "toolDurabilityCost": 1
+    },
+    "R": {
+      "type": "item",
+      "code": "game:stone-*",
+      "name": "rock"
+    },
+    "S": {
+      "type": "item",
+      "code": "game:metalrod-copper"
+    }
+  },
+  "output": {
+    "type": "block",
+    "code": "syntacticwizardry:knifeswitch-{rock}",
+    "quantity": 1
+  }
+}
