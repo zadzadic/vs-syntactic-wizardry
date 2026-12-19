@@ -2,5 +2,7 @@
   "item-wand": "Wizardry Wand",
   "itemdesc-wand": "Hold and press J to create a spell. Right-click to cast.",
   "block-temporaryblock": "Temporary Block",
-  "block-axialcore": "Axial Core"
+  "block-axialcore": "Axial Core",
+  "item-dormantdimensionalanchor": "Dormant Dimensional Anchor",
+  "itemdesc-dormantdimensionalanchor": "An exquisite planetary gear sealed inside a glass sphere."
 }

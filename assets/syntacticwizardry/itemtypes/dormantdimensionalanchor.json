@@ -1,0 +1,23 @@
+{
+  "code": "dormantdimensionalanchor",
+  "maxstacksize": 16,
+  "shape": {
+    "base": "item/dormantdimensionalanchor"
+  },
+  "creativeinventory": {
+    "general": [
+      "*"
+    ],
+    "items": [
+      "*"
+    ]
+  },
+  "guiTransform": {
+    "rotation": {
+      "x": 20,
+      "y": 25,
+      "z": 0
+    },
+    "scale": 1.15
+  }
+}
