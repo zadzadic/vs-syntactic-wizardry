@@ -9,6 +9,7 @@ from pathlib import Path
 root = Path(__file__).resolve().parents[1] / "assets/syntacticwizardry"
 textures = {
     "steel": "game:block/metal/tarnished/lead",
+    "stone": "syntacticwizardry:block/forge-polished-stone",
     "brass": "game:block/metal/ingot/brass",
     "copper": "game:block/metal/sheet/copper1",
     "gold": "game:block/metal/sheet/gold1",
@@ -33,32 +34,39 @@ def duct(side):
     x=14 if side=="right" else 0
     return [box("Duct"+side,(x,1.5,6),(x+2,3,10),"copper")]
 
-# Wide, open feed mouth with tapered sides and a lower gear housing.
-left = base()+duct("right")
-left += [box("FeedHousing",(4,1.5,4),(12,5,12),"steel"),
-         box("Outlet",(9,2,6),(16,4,10),"brass"),
-         box("FeedThroat",(5,5,5),(11,6,11),"copper")]
-for layer in range(7):
-    y=6+layer*1.15
-    edge=5-layer*.63
-    end=16-edge
-    for name,a,b in [
-        ("N",(edge,y,edge),(end,y+1.15,edge+.75)),
-        ("S",(edge,y,end-.75),(end,y+1.15,end)),
-        ("W",(edge,y,edge+.75),(edge+.75,y+1.15,end-.75)),
-        ("E",(end-.75,y,edge+.75),(end,y+1.15,end-.75))]:
-        left.append(box("Chute"+name+str(layer),a,b,"copper"))
-for name,a,b in [
-    ("N",(1,14.05,1),(15,15,2)),("S",(1,14.05,14),(15,15,15)),
-    ("W",(1,14.05,2),(2,15,14)),("E",(14,14.05,2),(15,15,14))]:
-    left.append(box("Rim"+name,a,b,"brass"))
+# Solid stone housing with a recessed descending feed channel.
+left = base()
+left += [box("LeftCheek",(0,1.5,0),(2,16,16),"stone"),
+         box("RightCheek",(14,1.5,0),(16,16,16),"stone"),
+         box("LowerBody",(2,1.5,0),(14,9,16),"stone")]
+# Each slice leaves a narrow opening which descends toward the rear.
+for i in range(16):
+    z=i
+    low=13.5-i*.25
+    high=low+1.5
+    left.append(box("SlitFloor"+str(i),(2,9,z),(14,low,z+1),"stone"))
+    if high<16:
+        left.append(box("SlitRoof"+str(i),(2,high,z),(14,16,z+1),"stone"))
+left.append(box("SlitEnd",(2,9,15.75),(14,16,16),"stone"))
 
+# Hollow, stepped circular cauldron, with a broad belly and reinforced rim.
 middle = base()+duct("left")+duct("right")
-middle += [box("EmitterPlate",(3,1.5,3),(13,1.9,13),"steel")]
-for i in range(8):
-    a=math.tau*i/8
-    x,z=8+5.7*math.cos(a),8+5.7*math.sin(a)
-    middle.append(box("Emitter"+str(i),(x-.65,1.9,z-.65),(x+.65,2.4,z+.65),"gold"))
+middle.append(box("BowlFloor",(4,1.5,4),(12,2.4,12),"steel"))
+for layer,(y,h,radius) in enumerate([(2.4,1,4.8),(3.4,1,5.7),(4.4,1,6.3),(5.4,1,6.6),(6.4,.7,6.3)]):
+    for i in range(16):
+        a=math.tau*i/16
+        x,z=8+radius*math.cos(a),8+radius*math.sin(a)
+        e=box(f"Bowl{layer}_{i}",(x-.65,y,z-1.4),(x+.65,y+h,z+1.4),"steel")
+        e["rotationOrigin"]=[x,y,z]
+        e["rotationY"]=-math.degrees(a)
+        middle.append(e)
+for i in range(16):
+    a=math.tau*i/16
+    x,z=8+6.3*math.cos(a),8+6.3*math.sin(a)
+    e=box("Rim"+str(i),(x-.8,7.1,z-1.4),(x+.8,7.7,z+1.4),"brass")
+    e["rotationOrigin"]=[x,7.1,z]
+    e["rotationY"]=-math.degrees(a)
+    middle.append(e)
 
 # Distinct original glyph silhouettes: flat rows of luminous strokes.
 glyphs=[
@@ -75,7 +83,8 @@ spiral=[]
 for i in range(24):
     t=i/23
     theta=math.tau*2.15*t
-    x,z=8+6.6*math.cos(theta),8+6.6*math.sin(theta)
+    radius=4.4+2.2*min(1,t*3)
+    x,z=8+radius*math.cos(theta),8+radius*math.sin(theta)
     y=3.05+11.95*t
     # A tangential glyph plane, with little depth so the strokes remain visible
     # from both sides; a common parent spins the helix.
@@ -125,7 +134,7 @@ for direction,angle in {"north":0,"east":-90,"south":180,"west":90}.items():
            "blockmaterial":"Metal","resistance":3,"maxstacksize":1,"replaceable":0,
            "creativeinventory":{"general":["*"]} if part=="left" and direction=="north" else {},
            "textures":{k:{"base":v} for k,v in textures.items()},"sideopaque":{"all":False},"sidesolid":{"all":False},
-           "collisionbox":{"x1":0,"y1":0,"z1":0,"x2":1,"y2":.15 if part in ("middle","active") else 1,"z2":1},
+           "collisionbox":{"x1":0,"y1":0,"z1":0,"x2":1,"y2":.48 if part in ("middle","active") else 1,"z2":1},
            "selectionbox":{"x1":0,"y1":0,"z1":0,"x2":1,"y2":1,"z2":1}}
         if part=="left": b["entityClass"]="WizardryAethericForge"
         if part=="active":
@@ -141,3 +150,8 @@ def chunk(k,d):return struct.pack(">I",len(d))+k+d+struct.pack(">I",zlib.crc32(k
 p.write_bytes(b"\x89PNG\r\n\x1a\n"+chunk(b"IHDR",struct.pack(">IIBBBBB",n,n,8,6,0,0,0))+chunk(b"IDAT",zlib.compress(raw))+chunk(b"IEND",b""))
 assert len(spiral)==24
 print("Generated 16 Aetheric Forge block and shape variants.")
+
+# Self-contained polished stone texture; avoids guessed vanilla asset paths.
+p=root/"textures/block/forge-polished-stone.png"
+raw=b"".join(b"\x00"+b"".join(bytes((v,v+2,v+5,255)) for x in range(n) for v in [83+((x*13+y*7+x*y*3)%9)]) for y in range(n))
+p.write_bytes(b"\x89PNG\r\n\x1a\n"+chunk(b"IHDR",struct.pack(">IIBBBBB",n,n,8,6,0,0,0))+chunk(b"IDAT",zlib.compress(raw))+chunk(b"IEND",b""))
