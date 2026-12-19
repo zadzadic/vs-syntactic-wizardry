@@ -40,11 +40,31 @@ internal sealed class CoreRiftRenderer : IRenderer {
  public int RenderRange=>64;
  public CoreRiftRenderer(ICoreClientAPI api,BlockPos position){
   capi=api;pos=position.Copy();
-  mesh=capi.Render.UploadMesh(QuadMeshUtil.GetQuad());
+  mesh=capi.Render.UploadMesh(CupMesh());
   capi.Event.RegisterRenderer(this,EnumRenderStage.AfterBlit,"axialcorerift");
   capi.Event.ReloadShader+=LoadShader;
   LoadShader();
   capi.Logger.Notification("Axial Core renderer initialized at "+pos);
+ }
+ private static MeshData CupMesh(){
+  const int n=48,rings=12;
+  var xyz=new float[(rings+1)*(n+1)*3];
+  var uv=new float[(rings+1)*(n+1)*2];
+  var indices=new int[rings*n*6];
+  for(int j=0;j<=rings;j++)for(int i=0;i<=n;i++){
+   float r=j/(float)rings,a=i*(float)(2*Math.PI/n);
+   int k=j*(n+1)+i;
+   float x=r*(float)Math.Cos(a),y=r*(float)Math.Sin(a);
+   xyz[k*3]=x*.103125f;xyz[k*3+1]=y*.103125f;xyz[k*3+2]=.05f*r*r;
+   uv[k*2]=.5f+.5f*x;uv[k*2+1]=.5f+.5f*y;
+  }
+  int p=0;
+  for(int j=0;j<rings;j++)for(int i=0;i<n;i++){
+   int a=j*(n+1)+i,b=a+n+1;
+   indices[p++]=a;indices[p++]=b;indices[p++]=b+1;
+   indices[p++]=a;indices[p++]=b+1;indices[p++]=a+1;
+  }
+  return new MeshData{xyz=xyz,Uv=uv,Indices=indices,VerticesCount=xyz.Length/3,IndicesCount=indices.Length};
  }
  public void OnRenderFrame(float dt,EnumRenderStage stage){
   elapsed+=dt;
@@ -54,6 +74,7 @@ internal sealed class CoreRiftRenderer : IRenderer {
   var prog=shader;
   if(prog==null)return;
   capi.Render.GLDepthMask(false);
+  capi.Render.GlDisableCullFace();
   prog.Use();
   try{
    prog.Uniform("rgbaFogIn",capi.Render.FogColor);
@@ -68,15 +89,11 @@ internal sealed class CoreRiftRenderer : IRenderer {
    prog.Uniform("counterSmooth",200+100*(float)Math.Sin(elapsed/24));
    prog.Uniform("invFrameSize",1f/capi.Render.FrameWidth,1f/capi.Render.FrameHeight);
    float bob=.5f/16*(float)Math.Sin(elapsed*Math.PI/4);
-   Draw(prog,dx,dy+bob,dz+.10f,.20f,.20f,0);
-   Draw(prog,dx,dy+bob,dz-.10f,.20f,.20f,1);
-   Draw(prog,dx,dy-.625f+bob/2,dz,.19f,.625f,2);
-  }finally{prog.Stop();capi.Render.GLDepthMask(true);}
+   Draw(prog,dx,dy+bob,dz+.031f,1,1,0);
+  }finally{prog.Stop();capi.Render.GLDepthMask(true);capi.Render.GlEnableCullFace();}
  }
  private void Draw(IShaderProgram prog,float x,float y,float z,float sx,float sy,int index){
   matrix.Identity();matrix.Translate(x,y,z);matrix.ReverseMul(capi.Render.CameraMatrixOriginf);
-  matrix.Values[0]=1;matrix.Values[1]=0;matrix.Values[2]=0;
-  matrix.Values[8]=0;matrix.Values[9]=0;matrix.Values[10]=1;
   matrix.Scale(sx,sy,1);
   prog.UniformMatrix("modelViewMatrix",matrix.Values);
   prog.Uniform("worldPos",new Vec4f(x,y,z,0));

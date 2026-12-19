@@ -31,22 +31,22 @@ jobs:
       - name: Compile and package
         run: bash build.sh
       - name: Package development source
-        run: git archive --format=zip --output=dist/vs_syntactic_wizardry_0.15-development.zip HEAD
+        run: git archive --format=zip --output=dist/vs_syntactic_wizardry_0.16-development.zip HEAD
       - name: Upload development source
         uses: actions/upload-artifact@v4
         with:
-          name: vs_syntactic_wizardry_0.15-development
-          path: dist/vs_syntactic_wizardry_0.15-development.zip
+          name: vs_syntactic_wizardry_0.16-development
+          path: dist/vs_syntactic_wizardry_0.16-development.zip
           if-no-files-found: error
       - name: Upload installable mod
         uses: actions/upload-artifact@v4
         with:
-          name: vs_syntactic_wizardry_0.15-mod
-          path: dist/vs_syntactic_wizardry_0.15-mod.zip
+          name: vs_syntactic_wizardry_0.16-mod
+          path: dist/vs_syntactic_wizardry_0.16-mod.zip
           if-no-files-found: error
       - name: Publish direct installable ZIP
         if: github.event_name == 'push' && github.ref == 'refs/heads/axialcore'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create v0.0.15-axialcore --target "$GITHUB_SHA" --title "Vintage Story v0.15" --notes "Rift shader initialization and billboard alignment fix." --prerelease dist/vs_syntactic_wizardry_0.15-mod.zip dist/vs_syntactic_wizardry_0.15-development.zip
+          gh release create v0.0.16-axialcore --target "$GITHUB_SHA" --title "Vintage Story v0.16" --notes "Disk-aligned concave Rift surface; independent billboards removed." --prerelease dist/vs_syntactic_wizardry_0.16-mod.zip dist/vs_syntactic_wizardry_0.16-development.zip
