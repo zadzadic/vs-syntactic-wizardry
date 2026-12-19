@@ -6,6 +6,9 @@ public sealed class AxialCore : BlockEntity {
  public override void Initialize(ICoreAPI api) {
   base.Initialize(api);
   if(api.Side!=EnumAppSide.Client)return;
+  var behavior=GetBehavior<Vintagestory.GameContent.BEBehaviorAnimatable>();
+  var AnimUtil=behavior?.animUtil;
+  if(AnimUtil==null)return;
   AnimUtil.InitializeAnimator("axialcore",null,null,new Vec3f(0,0,0));
   AnimUtil.StartAnimation(new AnimationMetaData{Animation="xidle",Code="xidle",AnimationSpeed=1});
   RegisterGameTickListener(Emit,50);
