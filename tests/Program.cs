@@ -244,6 +244,22 @@ var entityTemp=new Fake();engine.Execute(entityTemp,tempSpell,root);
 entityTemp.Pending.Single()(DeliveryRules.Entity(Vector3.Zero,Vector3.UnitX,1));
 Check(entityTemp.TempCalls==0,"entity-only contact has no source block");
 tempCell.Settings["radius"]=11;Check(engine.Validate(tempSpell)!=null,"reject radius outside 1–10");tempCell.Settings["radius"]=3;
+// Constant electric arc geometry: fixed ends, bounded offsets, deterministic
+// midpoint displacement, interpolation and wraparound.
+var arcFirst = ElectricArcGeometry.Path(0);
+Check(arcFirst.Length == 33, "arc has 32 segments");
+Check(!arcFirst.SequenceEqual(ElectricArcGeometry.Path(ElectricArcGeometry.FramesPerShape)), "arc restrikes change shape");
+for (int f = 0; f < ElectricArcGeometry.FrameCount; f++) {
+ var arc = ElectricArcGeometry.Path(f);
+ Check(arc[0] == 0 && arc[^1] == 0, "arc endpoints remain fixed");
+ Check(arc.All(x => float.IsFinite(x) && Math.Abs(x) < .4f), "arc displacement bounded");
+ Check(arc.SequenceEqual(ElectricArcGeometry.Path(f)), "arc deterministic");
+}
+var arcNext = ElectricArcGeometry.Path(ElectricArcGeometry.FramesPerShape);
+var arcMid = ElectricArcGeometry.Path(2);
+Check(arcMid.Zip(arcFirst.Zip(arcNext,(a,b)=>(a+b)*.5f),(a,b)=>Math.Abs(a-b)<.00001f).All(x=>x),"arc smooth interpolation midpoint");
+Check(arcFirst.SequenceEqual(ElectricArcGeometry.Path(ElectricArcGeometry.FrameCount)),"arc closes loop");
+Check(ElectricArcGeometry.FrameAt(0,0)==0 && ElectricArcGeometry.FrameAt(.07,0)==4,"arc animation at 15 shapes per second");
 Console.WriteLine("Core tests passed");
 class Fake:ISpellWorld {
  public int TempCalls,TempMilliseconds; public BlockOrigin? TempSource;

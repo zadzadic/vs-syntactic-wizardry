@@ -1,3 +1,4 @@
+using SyntacticWizardry.Core;
 using Vintagestory.API.Client;
 using Vintagestory.API.Common;
 using Vintagestory.API.MathTools;
@@ -127,13 +128,14 @@ internal sealed class AnchorRiftRenderer : IRenderer
     private readonly ICoreClientAPI api;
     private readonly HashSet<BlockPos> anchors = new();
     private readonly HashSet<BlockPos> axialCores = new();
-    private readonly MeshRef?[] tendrilMeshes = new MeshRef?[12];
+    private readonly MeshRef?[] tendrilMeshes = new MeshRef?[ElectricArcGeometry.FrameCount];
     private readonly Matrixf transform = new();
     private MeshRef? quad;
     private IShaderProgram? fallback;
     private bool triedFallback;
     private bool reportedError;
     private float elapsed;
+    private double arcTime;
 
     public double RenderOrder => 0.051;
     public int RenderRange => 64;
@@ -206,21 +208,19 @@ internal sealed class AnchorRiftRenderer : IRenderer
     private MeshRef GetTendril(int variant)
     {
         if (tendrilMeshes[variant] != null) return tendrilMeshes[variant]!;
-        const int steps = 24;
+        const int steps = ElectricArcGeometry.Segments;
         int vertices = (steps + 1) * 2;
         var mesh = new MeshData(vertices, steps * 6, false, true, true, true);
-        var random = new Random(1031 + 137 * variant);
-        float phase = (float)(random.NextDouble() * Math.PI * 2);
-        float phase2 = (float)(random.NextDouble() * Math.PI * 2);
+        float[] path = ElectricArcGeometry.Path(variant);
         for (int i = 0; i <= steps; i++)
         {
             float t = i / (float)steps;
             float taper = MathF.Sin(t * MathF.PI);
-            float center = taper * (.14f * MathF.Sin(t * 9f + phase) + .043f * MathF.Sin(t * 31f + phase2));
-            float width = .055f * (.20f + .80f * taper);
-            // Fade only at the axial tips. Across the strip the Rift's own
-            // radial falloff makes the sides translucent.
-            float v = t < .12f ? .5f * t / .12f : t > .88f ? .5f + .5f * (t - .88f) / .12f : .5f;
+            float center = path[i];
+            float width = .047f * (.5f + .5f * taper);
+            // Keep the entire length visible, including the fixed endpoints.
+            // Rift UVs still fade across the ribbon, not along its length.
+            float v = .5f + .07f * (2 * t - 1);
             for (int side = 0; side < 2; side++)
             {
                 mesh.AddVertex(center + (side == 0 ? -width : width), t, 0, side, v, unchecked((int)0xffffffff));
@@ -243,6 +243,7 @@ internal sealed class AnchorRiftRenderer : IRenderer
         lock (axialCores) cores = axialCores.ToArray();
         if (api.World.Player?.Entity == null) return;
         elapsed = (elapsed + dt) % 628.3185f;
+        arcTime = (arcTime + Math.Max(0, dt)) % ElectricArcGeometry.CycleSeconds;
         if (positions.Length == 0 && cores.Length == 0) return;
 
         var viewer = api.World.Player.Entity.Pos;
@@ -299,20 +300,13 @@ internal sealed class AnchorRiftRenderer : IRenderer
                     api.Render.RenderMesh(quad);
                 }
 
-                // Each core has its own phase and interval. The strip shoots out
-                // from the cap, briefly spans the gap, then thins away.
+                // Continuous discharge: the entire arc remains visible, and
+                // its 32 segments take a new jagged shape 15 times per second.
+                // Four interpolated mesh frames bridge adjacent shapes.
                 foreach (var p in nearbyCores)
                 {
                     uint hash = unchecked((uint)(p.X * 73856093 ^ p.Y * 19349663 ^ p.Z * 83492791 ^ p.dimension * 48611));
-                    float interval = 3.2f + (hash % 23) * .11f;
-                    float time = elapsed + (hash % 997) * .013f;
-                    int cycle = (int)(time / interval);
-                    float age = time - cycle * interval;
-                    const float duration = .62f;
-                    if (age >= duration) continue;
-                    float grow = Math.Clamp(age / .16f, .01f, 1f);
-                    float fade = Math.Clamp((duration - age) / .20f, .01f, 1f);
-                    int variant = (int)((hash + (uint)cycle) % (uint)tendrilMeshes.Length);
+                    int variant = ElectricArcGeometry.FrameAt(arcTime, hash);
                     float x = (float)(p.X + .5 - viewer.X);
                     float y = (float)(p.Y + 6.35 / 16.0 - viewer.Y);
                     float z = (float)(p.Z + .5 - viewer.Z);
@@ -325,7 +319,7 @@ internal sealed class AnchorRiftRenderer : IRenderer
                     m[0] = c; m[2] = s; m[8] = -s; m[10] = c;
                     // Model center is at 26.4/16 above the block; xidle bobs
                     // by half a model unit about this point.
-                    transform.Scale(fade, (26.4f - 6.35f) / 16f * grow, fade);
+                    transform.Scale(1f, (26.4f - 6.35f) / 16f, 1f);
                     transform.ReverseMul(api.Render.CameraMatrixOriginf);
                     shader.UniformMatrix("modelViewMatrix", transform.Values);
                     shader.Uniform("worldPos", new Vec4f(x,y,z,0));
