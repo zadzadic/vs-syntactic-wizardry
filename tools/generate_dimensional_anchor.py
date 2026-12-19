@@ -35,19 +35,23 @@ save(domain/'recipes/grid/dormantdimensionalanchor.json', {
     'output':{'type':'block','code':'syntacticwizardry:dormantdimensionalanchor','quantity':1}
 })
 
-def resolve_item(label):
-    keys = [k for k,v in localizations.items() if k.startswith('item-') and label in re.sub(r'[^a-z0-9]+', ' ', v.lower()).strip() or (label == 'flux gap connector' and k.startswith('item-') and all(w in v.lower() for w in ('flux', 'connector')))]
-    keys = [k for k in keys if k.startswith('item-')]
-    assert len(keys) == 1, f'Expected one {label}, found {keys}; related: {[(k,v) for k,v in localizations.items() if k.startswith("item-") and any(w in v.lower() for w in label.split())][:80]}'
+def resolve_axial(label, predicate):
+    keys = [k for k,v in localizations.items() if k.startswith('item-') and predicate(k,v.lower())]
+    assert len(keys) == 1, f'Expected one {label}, found {keys}; related: {[(k,v) for k,v in localizations.items() if k.startswith("item-") and any(w in v.lower() for w in label.split())][:100]}'
     return 'game:' + keys[0][5:]
 
+flux = resolve_axial('flux gap connector', lambda k,v: 'flux' in v and 'connector' in v)
+copper = resolve_axial('copper rod', lambda k,v: ('copper' in k and 'rod' in k and 'rod' in v and 'copper' in v) or v.strip() == 'copper rod')
+assert 'item-gear-temporal' in localizations
+print(f'Axial Core ingredients: {flux}, game:gear-temporal, {copper}')
+
 save(domain/'recipes/grid/axialcore.json', {
-    'ingredientPattern':'_F_,TAT,_C_', 'width':3, 'height':3,
+    'ingredientPattern':'_F_,TAT,_C_', 'width':3, 'height':3, 'shapeless':False,
     'ingredients':{
-        'F':{'type':'item','code':'game:jonasparts-connector01'},
+        'F':{'type':'item','code':flux},
         'T':{'type':'item','code':'game:gear-temporal'},
         'A':{'type':'block','code':'syntacticwizardry:activedimensionalanchor'},
-        'C':{'type':'item','code':'game:metalrod-copper'}
+        'C':{'type':'item','code':copper}
     },
     'output':{'type':'block','code':'syntacticwizardry:axialcore','quantity':1}
 })

@@ -31,22 +31,22 @@ jobs:
       - name: Compile and package
         run: bash build.sh
       - name: Package development source
-        run: git archive --format=zip --output=dist/vs_syntactic_wizardry_0.29-development.zip HEAD
+        run: git archive --format=zip --output=dist/vs_syntactic_wizardry_0.30-development.zip HEAD
       - name: Upload development source
         uses: actions/upload-artifact@v4
         with:
-          name: vs_syntactic_wizardry_0.29-development
-          path: dist/vs_syntactic_wizardry_0.29-development.zip
+          name: vs_syntactic_wizardry_0.30-development
+          path: dist/vs_syntactic_wizardry_0.30-development.zip
           if-no-files-found: error
       - name: Upload installable mod
         uses: actions/upload-artifact@v4
         with:
-          name: vs_syntactic_wizardry_0.29-mod
-          path: dist/vs_syntactic_wizardry_0.29-mod.zip
+          name: vs_syntactic_wizardry_0.30-mod
+          path: dist/vs_syntactic_wizardry_0.30-mod.zip
           if-no-files-found: error
       - name: Publish direct installable ZIP
         if: github.event_name == 'push' && github.ref == 'refs/heads/axialcore'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create v0.0.29-axialcore --target "$GITHUB_SHA" --title "Vintage Story v0.29" --notes "Fix administrator command registration." --prerelease dist/vs_syntactic_wizardry_0.29-mod.zip dist/vs_syntactic_wizardry_0.29-development.zip
+          gh release create v0.0.30-axialcore --target "$GITHUB_SHA" --title "Vintage Story v0.30" --notes "Resolve and validate Axial Core crafting ingredients." --prerelease dist/vs_syntactic_wizardry_0.30-mod.zip dist/vs_syntactic_wizardry_0.30-development.zip
