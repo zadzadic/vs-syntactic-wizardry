@@ -3,37 +3,67 @@ using Vintagestory.API.MathTools;
 using Vintagestory.API.Client;
 namespace SyntacticWizardry.Game;
 public sealed class AxialCore : BlockEntity {
+ private CoreRiftRenderer? renderer;
  public override void Initialize(ICoreAPI api) {
   base.Initialize(api);
-  if(api.Side!=EnumAppSide.Client)return;
-  var behavior=GetBehavior<Vintagestory.GameContent.BEBehaviorAnimatable>();
-  var AnimUtil=behavior?.animUtil;
-  if(AnimUtil==null)return;
-  AnimUtil.InitializeAnimator("axialcore",null,null,new Vec3f(0,0,0));
-  AnimUtil.StartAnimation(new AnimationMetaData{Animation="xidle",Code="xidle",AnimationSpeed=1});
- }
- private float elapsed;
- private void Emit(float dt) {
-  elapsed+=dt;
-  double phase=elapsed*Math.PI/4, angle=Math.Sin(phase)*Math.PI/18;
-  double bob=.5*Math.Sin(phase);
-  for(int side=-1;side<=1;side+=2){
-   double x=side*(9.45/Math.Sqrt(2)),y=-9.45/Math.Sqrt(2);
-   double ex=8+x*Math.Cos(angle)-y*Math.Sin(angle),ey=26.4+bob+x*Math.Sin(angle)+y*Math.Cos(angle);
-   double px=8+side*.65,py=6.35;
-   for(int i=1;i<=5;i++){
-    double t=i/5.0;
-    double nx=(8+side*.65)*(1-t)+ex*t,ny=6.35*(1-t)+ey*t;
-    if(i<5){nx+=(Api.World.Rand.NextDouble()-.5)*.8;ny+=(Api.World.Rand.NextDouble()-.5)*.6;}
-    for(int j=0;j<=10;j++){
-     double u=j/10.0;
-     var p=new Vec3d(Pos.X+(px+(nx-px)*u)/16,Pos.Y+(py+(ny-py)*u)/16,Pos.Z+.5);
-     var particles=new SimpleParticleProperties(1,1,ColorUtil.ToRgba(210,155,65,240),p,p,new Vec3f(),new Vec3f(),.09f,0,.035f,.065f,EnumParticleModel.Quad);
-     particles.VertexFlags=255;
-     Api.World.SpawnParticles(particles);
-    }
-    px=nx;py=ny;
-   }
+  if(api is not ICoreClientAPI capi)return;
+  var anim=GetBehavior<Vintagestory.GameContent.BEBehaviorAnimatable>()?.animUtil;
+  if(anim!=null){
+   anim.InitializeAnimator("axialcore",null,null,new Vec3f(0,0,0));
+   anim.StartAnimation(new AnimationMetaData{Animation="xidle",Code="xidle",AnimationSpeed=1});
   }
+  renderer=new CoreRiftRenderer(capi,Pos);
  }
+ public override void OnBlockRemoved(){renderer?.Dispose();renderer=null;base.OnBlockRemoved();}
+ public override void OnBlockUnloaded(){renderer?.Dispose();renderer=null;base.OnBlockUnloaded();}
+}
+internal sealed class CoreRiftRenderer : IRenderer {
+ private readonly ICoreClientAPI capi;
+ private readonly BlockPos pos;
+ private readonly MeshRef mesh;
+ private readonly Matrixf matrix=new();
+ private float elapsed;
+ public double RenderOrder=>0.06;
+ public int RenderRange=>64;
+ public CoreRiftRenderer(ICoreClientAPI api,BlockPos position){
+  capi=api;pos=position.Copy();
+  mesh=capi.Render.UploadMesh(QuadMeshUtil.GetQuad());
+  capi.Event.RegisterRenderer(this,EnumRenderStage.AfterBlit,"axialcorerift");
+ }
+ public void OnRenderFrame(float dt,EnumRenderStage stage){
+  elapsed+=dt;
+  var player=capi.World.Player.Entity.Pos;
+  float dx=(float)(pos.X+.5-player.X),dy=(float)(pos.Y+1.65-player.Y),dz=(float)(pos.Z+.5-player.Z);
+  if(dx*dx+dy*dy+dz*dz>64*64)return;
+  var prog=capi.Shader.GetProgramByName("rift");
+  if(prog==null)return;
+  capi.Render.GLDepthMask(false);
+  prog.Use();
+  try{
+   prog.Uniform("rgbaFogIn",capi.Render.FogColor);
+   prog.Uniform("fogMinIn",capi.Render.FogMin);
+   prog.Uniform("fogDensityIn",capi.Render.FogDensity);
+   prog.Uniform("rgbaAmbientIn",capi.Render.AmbientColor);
+   prog.Uniform("rgbaLightIn",new Vec4f(1,1,1,1));
+   prog.BindTexture2D("primaryFb",capi.Render.FrameBuffers[(int)EnumFrameBuffer.Primary].ColorTextureIds[0],0);
+   prog.BindTexture2D("depthTex",capi.Render.FrameBuffers[(int)EnumFrameBuffer.Primary].DepthTextureId,1);
+   prog.UniformMatrix("projectionMatrix",capi.Render.CurrentProjectionMatrix);
+   prog.Uniform("counter",elapsed);
+   prog.Uniform("counterSmooth",200+100*(float)Math.Sin(elapsed/24));
+   prog.Uniform("invFrameSize",1f/capi.Render.FrameWidth,1f/capi.Render.FrameHeight);
+   float bob=.5f/16*(float)Math.Sin(elapsed*Math.PI/4);
+   Draw(prog,dx,dy+bob,dz+.065f,.13f,.13f,0);
+   Draw(prog,dx,dy+bob,dz-.065f,.13f,.13f,1);
+   Draw(prog,dx,dy-.625f+bob/2,dz,.19f,.625f,2);
+  }finally{prog.Stop();capi.Render.GLDepthMask(true);}
+ }
+ private void Draw(IShaderProgram prog,float x,float y,float z,float sx,float sy,int index){
+  matrix.Identity();matrix.Translate(x,y,z);matrix.ReverseMul(capi.Render.CameraMatrixOriginf);
+  matrix.Scale(sx,sy,1);
+  prog.UniformMatrix("modelViewMatrix",matrix.Values);
+  prog.Uniform("worldPos",new Vec4f(x,y,z,0));
+  prog.Uniform("riftIndex",index);
+  capi.Render.RenderMesh(mesh);
+ }
+ public void Dispose(){capi.Event.UnregisterRenderer(this,EnumRenderStage.AfterBlit);mesh.Dispose();}
 }
