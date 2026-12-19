@@ -38,7 +38,7 @@
       "base": "game:block/metal/sheet/copper1"
     },
     "rod": {
-      "base": "game:item/metal/rod/copper"
+      "base": "game:block/metal/ingot/copper"
     }
   },
   "collisionbox": {

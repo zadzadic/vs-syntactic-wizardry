@@ -4,7 +4,7 @@
   "textures": {
     "base": "game:block/stone/rock/basalt",
     "copper": "game:block/metal/sheet/copper1",
-    "rod": "game:item/metal/rod/copper"
+    "rod": "game:block/metal/ingot/copper"
   },
   "elements": [
     {

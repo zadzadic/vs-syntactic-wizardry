@@ -17,7 +17,7 @@
     },
     "S": {
       "type": "item",
-      "code": "game:metalrod-copper"
+      "code": "game:rod-copper"
     }
   },
   "output": {
