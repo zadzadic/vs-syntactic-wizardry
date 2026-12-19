@@ -14,5 +14,7 @@
   "block-axialcore-*": "Axial Core",
   "block-desk-*": "Antique Desk",
   "block-aethericforge-*": "Aetheric Forge",
-  "blockdesc-aethericforge-left-north": "Legacy three-block forge."
+  "blockdesc-aethericforge-left-north": "Legacy three-block forge.",
+  "item-magicschema": "Magic Schema",
+  "itemdesc-magicschema": "A scribed spell awaiting the Aetheric Forge."
 }

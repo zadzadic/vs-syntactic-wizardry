@@ -104,10 +104,10 @@ internal sealed class Editor:GuiDialog {
    c.AddSmallButton("Clear selected cell",()=>{spell.Cells.RemoveAll(x=>x.Row*5+x.Column==selected);Build();return true;},B(22,501,220,32));
    c.AddStaticText(WizardryMod.Engine.Validate(spell)??$"Wand cost: {WizardryMod.Engine.Cost(spell,.75f):0.##} Mana",font,B(22,595,700,30));
    c.AddStaticText($"Mana: {state.Mana:0.##}/{state.MaxMana:0.##}",font,B(760,595,215,30));
-   c.AddSmallButton("Save to wand",Save,B(22,636,160,32));c.AddSmallButton("Reset",()=>{CancelDrag();spell=Engine.Starter();name=spell.Name;Build();return true;},B(200,636,110,32));c.AddSmallButton("Close",()=>{TryClose();return true;},B(865,636,110,32));
+   c.AddSmallButton(state.Scribe?"Scribe Spell":"Save to wand",Save,B(22,636,160,32));c.AddSmallButton("Reset",()=>{CancelDrag();spell=Engine.Starter();name=spell.Name;Build();return true;},B(200,636,110,32));c.AddSmallButton("Close",()=>{TryClose();return true;},B(865,636,110,32));
    SingleComposer=c.Compose();SingleComposer.GetTextInput("name").SetValue(name);
   }finally{rebuilding=false;}
  }
- private bool Save(){spell.Name=name.Trim();if(WizardryMod.Engine.Validate(spell)!=null){Build();return true;}send(new Request{Action="save",SpellJson=Engine.Encode(spell),Revision=state.Revision});return true;}
- public void Update(State s){state=s;if(s.Message=="Written spell saved to wand."){TryClose();return;}Build();}
+ private bool Save(){spell.Name=name.Trim();if(WizardryMod.Engine.Validate(spell)!=null){Build();return true;}send(new Request{Action=state.Scribe?"scribe":"save",SpellJson=Engine.Encode(spell),Revision=state.Revision});return true;}
+ public void Update(State s){state=s;if(s.Message=="Written spell saved to wand."||s.Message=="Spell scribed."){TryClose();return;}Build();}
 }

@@ -1,8 +1,12 @@
 using Vintagestory.API.Common;
+using Vintagestory.API.Server;
+using Vintagestory.API.Datastructures;
 using Vintagestory.API.MathTools;
 namespace SyntacticWizardry.Game;
 public sealed class BlockDesk : Block {
  string Wood => Variant["wood"];
+ internal BlockPos Root(BlockPos pos)=>Part=="left"?pos.Copy():pos.AddCopy(Right(Facing).Opposite);
+ internal BlockPos Other(BlockPos root)=>root.AddCopy(Right(Facing));
  string Part => Code.Path.Split('-')[1];
  string Facing => Code.Path.Split('-')[2];
  Block? Find(IWorldAccessor world,string part,string facing) => world.GetBlock(new AssetLocation(Code.Domain,$"desk-{part}-{facing}-{Wood}"));
@@ -24,6 +28,46 @@ public sealed class BlockDesk : Block {
   if(other!=null&&world.BlockAccessor.GetBlock(otherPos).BlockId==other.BlockId)world.BlockAccessor.SetBlock(0,otherPos);
   base.OnBlockRemoved(world,pos);
  }
+ public override bool OnBlockInteractStart(IWorldAccessor world,IPlayer byPlayer,BlockSelection sel){
+  if(world.Side!=EnumAppSide.Server)return true;
+  var root=Root(sel.Position);
+  if(!world.Claims.TryAccess(byPlayer,root,EnumBlockAccessFlags.Use)||!world.Claims.TryAccess(byPlayer,Other(root),EnumBlockAccessFlags.Use))return true;
+  if(world.BlockAccessor.GetBlockEntity(root) is ScribingDesk desk && byPlayer is IServerPlayer p)desk.Interact(p,Part=="left");
+  return true;
+ }
+ public override string GetPlacedBlockInfo(IWorldAccessor world,BlockPos pos,IPlayer player)=>world.BlockAccessor.GetBlockEntity(Root(pos)) is ScribingDesk desk?desk.Info:base.GetPlacedBlockInfo(world,pos,player);
  public override ItemStack OnPickBlock(IWorldAccessor world,BlockPos pos)=>new ItemStack(Find(world,"left","north")!);
  public override ItemStack[] GetDrops(IWorldAccessor world,BlockPos pos,IPlayer byPlayer,float dropQuantityMultiplier=1f)=>new[]{OnPickBlock(world,pos)};
+}
+
+public sealed class ScribingDesk:BlockEntity {
+ private ItemStack? parchment,ink;
+ internal bool Ready=>parchment?.StackSize>0&&ink!=null;
+ internal string Info=>$"Parchment: {parchment?.StackSize??0}\nQuill and ink: {(ink==null?"missing":"present")}";
+ internal void Interact(IServerPlayer p,bool left){
+  var slot=p.InventoryManager.ActiveHotbarSlot;
+  string code=slot.Itemstack?.Collectible.Code.ToString()??"";
+  if(code=="game:parchment" && slot.Itemstack!.Attributes.GetString("text","")=="" && slot.Itemstack.Attributes.GetString("title","")==""){
+   int count=Math.Min(slot.Itemstack.StackSize,slot.Itemstack.Collectible.MaxStackSize-(parchment?.StackSize??0));
+   if(count>0){var taken=slot.TakeOut(count);if(parchment==null)parchment=taken;else parchment.StackSize+=count;slot.MarkDirty();MarkDirty(true);}return;
+  }
+  if(code=="game:quillandink"||code=="game:inkandquill"||code=="game:quill"){
+   if(ink==null){ink=slot.TakeOut(1);slot.MarkDirty();MarkDirty(true);}return;
+  }
+  if(slot.Empty&&p.Entity.Controls.Sneak){
+   var stack=left?parchment:ink;
+   if(stack!=null&&p.InventoryManager.TryGiveItemstack(stack.Clone(),true)){if(left)parchment=null;else ink=null;MarkDirty(true);}return;
+  }
+  if(Ready)Api.ModLoader.GetModSystem<WizardryMod>().OpenScribe(p,this);
+ }
+ internal bool Scribe(IServerPlayer p,string json){
+  if(!Ready)return false;
+  var item=Api.World.GetItem(new AssetLocation("syntacticwizardry:magicschema"));if(item==null)return false;
+  var stack=new ItemStack(item);stack.Attributes.SetString("syntacticwizardryspell",json);
+  if(!p.InventoryManager.TryGiveItemstack(stack,true))return false;
+  parchment!.StackSize--;if(parchment.StackSize==0)parchment=null;MarkDirty(true);return true;
+ }
+ public override void ToTreeAttributes(ITreeAttribute t){base.ToTreeAttributes(t);if(parchment!=null)t.SetItemstack("parchment",parchment);else t.RemoveAttribute("parchment");if(ink!=null)t.SetItemstack("ink",ink);else t.RemoveAttribute("ink");}
+ public override void FromTreeAttributes(ITreeAttribute t,IWorldAccessor w){base.FromTreeAttributes(t,w);parchment=t.GetItemstack("parchment");ink=t.GetItemstack("ink");parchment?.ResolveBlockOrItem(w);ink?.ResolveBlockOrItem(w);}
+ public override void OnBlockRemoved(){if(Api?.Side==EnumAppSide.Server)foreach(var s in new[]{parchment,ink})if(s!=null)Api.World.SpawnItemEntity(s,Pos.ToVec3d().Add(.5,1,.5));parchment=ink=null;base.OnBlockRemoved();}
 }
