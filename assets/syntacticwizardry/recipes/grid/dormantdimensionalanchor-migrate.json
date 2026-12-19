@@ -1,0 +1,16 @@
+{
+  "ingredientPattern": "A",
+  "width": 1,
+  "height": 1,
+  "ingredients": {
+    "A": {
+      "type": "item",
+      "code": "syntacticwizardry:dormantdimensionalanchor"
+    }
+  },
+  "output": {
+    "type": "block",
+    "code": "syntacticwizardry:dormantdimensionalanchor",
+    "quantity": 1
+  }
+}

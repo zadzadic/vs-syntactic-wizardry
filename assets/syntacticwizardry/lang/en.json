@@ -3,6 +3,8 @@
   "itemdesc-wand": "Hold and press J to create a spell. Right-click to cast.",
   "block-temporaryblock": "Temporary Block",
   "block-axialcore": "Axial Core",
-  "item-dormantdimensionalanchor": "Dormant Dimensional Anchor",
-  "itemdesc-dormantdimensionalanchor": "An exquisite planetary gear sealed inside a glass sphere."
+  "item-dormantdimensionalanchor": "Dormant Dimensional Anchor (Legacy)",
+  "itemdesc-dormantdimensionalanchor": "Place this item alone in the crafting grid to convert it into a placeable anchor.",
+  "block-dormantdimensionalanchor": "Dormant Dimensional Anchor",
+  "blockdesc-dormantdimensionalanchor": "An exquisite planetary gear sealed inside a glass sphere."
 }

@@ -32,7 +32,7 @@ save(domain/'recipes/grid/dormantdimensionalanchor.json', {
         'G':{'type':'block','code':glass},
         'P':{'type':'item','code':gear}
     },
-    'output':{'type':'item','code':'syntacticwizardry:dormantdimensionalanchor','quantity':1}
+    'output':{'type':'block','code':'syntacticwizardry:dormantdimensionalanchor','quantity':1}
 })
 
 elements = []
@@ -76,6 +76,19 @@ for x,y,z in sorted(voxels):
     box(f'glass-{x}-{y}-{z}',lo,hi,'glass',exposed,renderpass=2)
 
 save(domain/'shapes/item/dormantdimensionalanchor.json',{
+    'textureWidth':16,'textureHeight':16,
+    'textures':{k:'syntacticwizardry:item/anchor-'+k for k in ('glass','bronze','gold','steel')},
+    'elements':elements
+})
+
+# Preserve the old inventory model for migration. The placed model fills a
+# single world cell and uses the transparent terrain pass for its shell.
+for element in elements:
+    for key in ('from', 'to', 'rotationOrigin'):
+        if key in element:
+            element[key] = [round(8 + (v - 8) * 4/3, 5) for v in element[key]]
+    element['renderPass'] = 3 if element['name'].startswith('glass-') else 0
+save(domain/'shapes/block/dormantdimensionalanchor.json',{
     'textureWidth':16,'textureHeight':16,
     'textures':{k:'syntacticwizardry:item/anchor-'+k for k in ('glass','bronze','gold','steel')},
     'elements':elements
