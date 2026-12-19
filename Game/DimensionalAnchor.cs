@@ -209,10 +209,6 @@ internal sealed class AnchorRiftRenderer : IRenderer
         const int steps = 24;
         int vertices = (steps + 1) * 2;
         var mesh = new MeshData(vertices, steps * 6, true, false, true, true);
-        mesh.xyz = new float[vertices * 3];
-        mesh.uv = new float[vertices * 2];
-        mesh.rgba = new byte[vertices * 4];
-        mesh.indices = new int[steps * 6];
         var random = new Random(1031 + 137 * variant);
         float phase = (float)(random.NextDouble() * Math.PI * 2);
         float phase2 = (float)(random.NextDouble() * Math.PI * 2);
@@ -227,21 +223,15 @@ internal sealed class AnchorRiftRenderer : IRenderer
             float v = t < .12f ? .5f * t / .12f : t > .88f ? .5f + .5f * (t - .88f) / .12f : .5f;
             for (int side = 0; side < 2; side++)
             {
-                int j = i * 2 + side;
-                mesh.xyz[j * 3] = center + (side == 0 ? -width : width);
-                mesh.xyz[j * 3 + 1] = t;
-                mesh.xyz[j * 3 + 2] = 0;
-                mesh.uv[j * 2] = side;
-                mesh.uv[j * 2 + 1] = v;
-                for (int channel = 0; channel < 4; channel++) mesh.rgba[j * 4 + channel] = 255;
+                mesh.AddVertex(center + (side == 0 ? -width : width), t, 0, side, v, unchecked((int)0xffffffff));
             }
-            if (i == steps) continue;
-            int k = i * 6, n = i * 2;
-            mesh.indices[k] = n; mesh.indices[k+1] = n+1; mesh.indices[k+2] = n+3;
-            mesh.indices[k+3] = n; mesh.indices[k+4] = n+3; mesh.indices[k+5] = n+2;
         }
-        mesh.VerticesCount = vertices;
-        mesh.IndicesCount = steps * 6;
+        for (int i = 0; i < steps; i++)
+        {
+            int n = i * 2;
+            mesh.AddIndex(n); mesh.AddIndex(n+1); mesh.AddIndex(n+3);
+            mesh.AddIndex(n); mesh.AddIndex(n+3); mesh.AddIndex(n+2);
+        }
         return tendrilMeshes[variant] = api.Render.UploadMesh(mesh);
     }
 
