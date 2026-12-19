@@ -139,7 +139,7 @@ internal sealed class AnchorRiftRenderer : IRenderer
 
     private bool ReloadShader()
     {
-        fallback?.Dispose();
+        // The registered file program is owned by the shader registry.
         fallback = null;
         triedFallback = false;
         reportedError = false;
@@ -168,29 +168,17 @@ internal sealed class AnchorRiftRenderer : IRenderer
         if (triedFallback) return null;
         triedFallback = true;
 
-        // If temporal rifts are disabled, try compiling the installed game shader
-        // under a separate program name. No vanilla shader files are overwritten.
-        var vsh = api.Assets.TryGet(new AssetLocation("game:shaders/rift.vsh"));
-        var fsh = api.Assets.TryGet(new AssetLocation("game:shaders/rift.fsh"));
-        if (vsh == null || fsh == null)
-        {
-            api.Logger.Warning("Anchor Rift shader assets not found; attempting file shader registration.");
-            var fileProgram = api.Shader.NewShaderProgram();
-            fileProgram.VertexShader = api.Shader.NewShader(EnumShaderType.VertexShader);
-            fileProgram.FragmentShader = api.Shader.NewShader(EnumShaderType.FragmentShader);
-            api.Shader.RegisterFileShaderProgram("rift", fileProgram);
-            if (!fileProgram.Compile()) return null;
-            fallback = fileProgram;
-            return fallback;
-        }
+        // Use the engine file loader, which expands vanilla GLSL includes.
         var program = api.Shader.NewShaderProgram();
         program.AssetDomain = "game";
         program.VertexShader = api.Shader.NewShader(EnumShaderType.VertexShader);
         program.FragmentShader = api.Shader.NewShader(EnumShaderType.FragmentShader);
-        program.VertexShader.Code = vsh.ToText();
-        program.FragmentShader.Code = fsh.ToText();
-        api.Shader.RegisterMemoryShaderProgram("swanchorrift", program);
-        if (!program.Compile()) { api.Logger.Warning("Anchor Rift shader compilation failed."); return null; }
+        api.Shader.RegisterFileShaderProgram("rift", program);
+        if (!program.Compile())
+        {
+            api.Logger.Warning("Anchor Rift file shader compilation failed.");
+            return null;
+        }
         fallback = program;
         return fallback;
     }
@@ -274,7 +262,7 @@ internal sealed class AnchorRiftRenderer : IRenderer
         lock (anchors) anchors.Clear();
         quad?.Dispose();
         quad = null;
-        fallback?.Dispose();
+        // The registered file program is owned by the shader registry.
         fallback = null;
     }
 }
