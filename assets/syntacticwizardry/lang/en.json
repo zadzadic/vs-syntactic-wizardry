@@ -11,5 +11,6 @@
   "blockdesc-activedimensionalanchor": "A dimensional Rift suspended inside a glass sphere.",
   "block-switch-*": "Switch",
   "block-switchmounted-*": "Switch",
-  "block-axialcore-*": "Axial Core"
+  "block-axialcore-*": "Axial Core",
+  "block-desk-*": "Antique Desk"
 }

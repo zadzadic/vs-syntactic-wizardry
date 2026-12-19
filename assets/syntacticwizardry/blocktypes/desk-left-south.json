@@ -1,0 +1,52 @@
+{
+  "code": "desk-left-south",
+  "class": "WizardryDesk",
+  "variantgroups": [
+    {
+      "code": "wood",
+      "loadFromProperties": "game:block/wood"
+    }
+  ],
+  "drawtype": "JSON",
+  "shape": {
+    "base": "block/desk-left-south",
+    "rotateY": 180
+  },
+  "blockmaterial": "Wood",
+  "resistance": 2,
+  "creativeinventory": {},
+  "textures": {
+    "wood": {
+      "base": "game:block/wood/planks/{wood}"
+    },
+    "trim": {
+      "base": "game:block/wood/planks/{wood}"
+    },
+    "brass": {
+      "base": "game:block/metal/ingot/brass"
+    }
+  },
+  "sideopaque": {
+    "all": false
+  },
+  "sidesolid": {
+    "all": false,
+    "up": true
+  },
+  "collisionbox": {
+    "x1": 0,
+    "y1": 0,
+    "z1": 0,
+    "x2": 1,
+    "y2": 1,
+    "z2": 1
+  },
+  "selectionbox": {
+    "x1": 0,
+    "y1": 0,
+    "z1": 0,
+    "x2": 1,
+    "y2": 1,
+    "z2": 1
+  }
+}
