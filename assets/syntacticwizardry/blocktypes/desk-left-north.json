@@ -53,5 +53,8 @@
     "y2": 1,
     "z2": 1
   },
-  "entityClass": "WizardryScribingDesk"
+  "entityClass": "WizardryScribingDesk",
+  "attributes": {
+    "readable": false
+  }
 }
