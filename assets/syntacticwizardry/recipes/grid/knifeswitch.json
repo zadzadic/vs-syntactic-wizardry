@@ -22,7 +22,7 @@
   },
   "output": {
     "type": "block",
-    "code": "syntacticwizardry:knifeswitch-{rock}",
+    "code": "syntacticwizardry:switch-{rock}",
     "quantity": 1
   }
 }
