@@ -36,8 +36,9 @@ save(domain/'recipes/grid/dormantdimensionalanchor.json', {
 })
 
 def resolve_item(label):
-    keys = [k for k,v in localizations.items() if k.startswith('item-') and v.strip().lower().removeprefix('a ').removeprefix('an ') == label]
-    assert len(keys) == 1, f'Expected one {label}, found {keys}'
+    keys = [k for k,v in localizations.items() if k.startswith('item-') and label in re.sub(r'[^a-z0-9]+', ' ', v.lower()).strip() or (label == 'flux gap connector' and k.startswith('item-') and all(w in v.lower() for w in ('flux', 'connector')))]
+    keys = [k for k in keys if k.startswith('item-')]
+    assert len(keys) == 1, f'Expected one {label}, found {keys}; related: {[(k,v) for k,v in localizations.items() if k.startswith("item-") and any(w in v.lower() for w in label.split())][:80]}'
     return 'game:' + keys[0][5:]
 
 save(domain/'recipes/grid/axialcore.json', {
