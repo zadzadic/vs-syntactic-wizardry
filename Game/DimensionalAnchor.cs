@@ -117,7 +117,20 @@ internal sealed class AnchorRiftRenderer : IRenderer
     public double RenderOrder => 0.051;
     public int RenderRange => 64;
 
-    public AnchorRiftRenderer(ICoreClientAPI api) { this.api = api; }
+    public AnchorRiftRenderer(ICoreClientAPI api)
+    {
+        this.api = api;
+        api.Event.ReloadShader += ReloadShader;
+    }
+
+    private bool ReloadShader()
+    {
+        fallback?.Dispose();
+        fallback = null;
+        triedFallback = false;
+        reportedError = false;
+        return true;
+    }
 
     internal void Track(BlockPos pos)
     {
@@ -135,7 +148,7 @@ internal sealed class AnchorRiftRenderer : IRenderer
         // Look up each frame so graphics-setting reloads do not leave a stale handle.
         IShaderProgram? normal = null;
         try { normal = api.Shader.GetProgramByName("rift"); }
-        catch (KeyNotFoundException) { }
+        catch (Exception) { }
         if (normal != null && !normal.Disposed && !normal.LoadError) return normal;
         if (fallback != null && !fallback.Disposed && !fallback.LoadError) return fallback;
         if (triedFallback) return null;
@@ -145,7 +158,17 @@ internal sealed class AnchorRiftRenderer : IRenderer
         // under a separate program name. No vanilla shader files are overwritten.
         var vsh = api.Assets.TryGet(new AssetLocation("game:shaders/rift.vsh"));
         var fsh = api.Assets.TryGet(new AssetLocation("game:shaders/rift.fsh"));
-        if (vsh == null || fsh == null) return null;
+        if (vsh == null || fsh == null)
+        {
+            api.Logger.Warning("Anchor Rift shader assets not found; attempting file shader registration.");
+            var fileProgram = api.Shader.NewShaderProgram();
+            fileProgram.VertexShader = api.Shader.NewShader(EnumShaderType.VertexShader);
+            fileProgram.FragmentShader = api.Shader.NewShader(EnumShaderType.FragmentShader);
+            api.Shader.RegisterFileShaderProgram("rift", fileProgram);
+            if (!fileProgram.Compile()) return null;
+            fallback = fileProgram;
+            return fallback;
+        }
         var program = api.Shader.NewShaderProgram();
         program.AssetDomain = "game";
         program.VertexShader = api.Shader.NewShader(EnumShaderType.VertexShader);
@@ -153,7 +176,7 @@ internal sealed class AnchorRiftRenderer : IRenderer
         program.VertexShader.Code = vsh.ToText();
         program.FragmentShader.Code = fsh.ToText();
         api.Shader.RegisterMemoryShaderProgram("swanchorrift", program);
-        if (!program.Compile()) return null;
+        if (!program.Compile()) { api.Logger.Warning("Anchor Rift shader compilation failed."); return null; }
         fallback = program;
         return fallback;
     }
@@ -206,12 +229,12 @@ internal sealed class AnchorRiftRenderer : IRenderer
                     // from every side of the glass ball, including above.
                     var m = transform.Values;
                     m[0]=1; m[1]=0; m[2]=0;
-                    m[4]=0; m[5]=1; m[6]=0;
+                    // Preserve vertical camera transform as in the vanilla Rift renderer.
                     m[8]=0; m[9]=0; m[10]=1;
-                    transform.Scale(.34f, .34f, .34f);
+                    transform.Scale(.48f, .48f, .48f);
                     shader.UniformMatrix("modelViewMatrix", m);
                     shader.Uniform("worldPos", new Vec4f(x,y,z,0));
-                    shader.Uniform("riftIndex", 1 + ((p.X ^ p.Y ^ p.Z) & 255));
+                    shader.Uniform("riftIndex", 1);
                     api.Render.RenderMesh(quad);
                 }
             }
@@ -233,6 +256,7 @@ internal sealed class AnchorRiftRenderer : IRenderer
 
     public void Dispose()
     {
+        api.Event.ReloadShader -= ReloadShader;
         lock (anchors) anchors.Clear();
         quad?.Dispose();
         quad = null;
