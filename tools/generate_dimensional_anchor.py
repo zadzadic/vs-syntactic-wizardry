@@ -35,6 +35,22 @@ save(domain/'recipes/grid/dormantdimensionalanchor.json', {
     'output':{'type':'block','code':'syntacticwizardry:dormantdimensionalanchor','quantity':1}
 })
 
+def resolve_item(label):
+    keys = [k for k,v in localizations.items() if k.startswith('item-') and v.strip().lower().removeprefix('a ').removeprefix('an ') == label]
+    assert len(keys) == 1, f'Expected one {label}, found {keys}'
+    return 'game:' + keys[0][5:]
+
+save(domain/'recipes/grid/axialcore.json', {
+    'ingredientPattern':'_F_,TAT,_C_', 'width':3, 'height':3,
+    'ingredients':{
+        'F':{'type':'item','code':resolve_item('flux gap connector')},
+        'T':{'type':'item','code':resolve_item('temporal gear')},
+        'A':{'type':'block','code':'syntacticwizardry:activedimensionalanchor'},
+        'C':{'type':'item','code':resolve_item('copper rod')}
+    },
+    'output':{'type':'block','code':'syntacticwizardry:axialcore','quantity':1}
+})
+
 elements = []
 directions = {'west':(-1,0,0),'east':(1,0,0),'down':(0,-1,0),'up':(0,1,0),'north':(0,0,-1),'south':(0,0,1)}
 def box(name, lo, hi, tex, faces=None, rotation=None, renderpass=None):

@@ -23,6 +23,20 @@ public sealed class DimensionalAnchorSystem : ModSystem
         server = api;
         weather = api.ModLoader.GetModSystem<WeatherSystemServer>();
         weather.OnLightningImpactEnd += OnStrike;
+        api.ChatCommands.GetOrCreate("sw")
+            .BeginSubCommand("testlightning")
+            .WithDescription("Spawn vanilla lightning at the selected block")
+            .RequiresPrivilege(Privilege.controlserver)
+            .RequiresPlayer()
+            .HandleWith(args =>
+            {
+                var selection = args.Caller.Player.CurrentBlockSelection;
+                if (selection == null) return TextCommandResult.Error("Aim at a block first.");
+                var pos = selection.Position;
+                weather.SpawnLightningFlash(new Vec3d(pos.X + 0.5, pos.Y + 1, pos.Z + 0.5));
+                return TextCommandResult.Success("Lightning spawned.");
+            })
+            .EndSubCommand();
     }
 
     private void OnStrike(ref Vec3d impact, ref EnumHandling handling)
