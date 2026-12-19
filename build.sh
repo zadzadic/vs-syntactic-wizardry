@@ -15,16 +15,24 @@ raw=b''.join(b'\x00'+b''.join(bytes((80,45,100,255) if 4<=x<=11 and 5<=y<=10 and
 def chunk(k,d):return struct.pack('>I',len(d))+k+d+struct.pack('>I',zlib.crc32(k+d)&0xffffffff)
 p.write_bytes(b'\x89PNG\r\n\x1a\n'+chunk(b'IHDR',struct.pack('>IIBBBBB',16,16,8,6,0,0,0))+chunk(b'IDAT',zlib.compress(raw))+chunk(b'IEND',b''))
 PYICON
+python3 - <<'PYPAPER'
+import pathlib,struct,zlib
+p=pathlib.Path('assets/syntacticwizardry/textures/item/parchment-sheet.png')
+p.parent.mkdir(parents=True,exist_ok=True)
+raw=b''.join(bytes([0])+b''.join(bytes((210+(x*7+y*11)%16,184+(x*7+y*11)%16,133+(x*7+y*11)%16,255)) for x in range(16)) for y in range(16))
+def chunk(k,d):return struct.pack('>I',len(d))+k+d+struct.pack('>I',zlib.crc32(k+d)&0xffffffff)
+p.write_bytes(bytes.fromhex('89504e470d0a1a0a')+chunk(b'IHDR',struct.pack('>IIBBBBB',16,16,8,6,0,0,0))+chunk(b'IDAT',zlib.compress(raw))+chunk(b'IEND',b''))
+PYPAPER
 dotnet build SyntacticWizardry.csproj -c Release
 mkdir -p dist
 python3 - <<'PY'
 import pathlib,zipfile
 p=pathlib.Path('.')
-with zipfile.ZipFile('dist/vs_syntactic_wizardry_0.45-mod.zip','w',zipfile.ZIP_DEFLATED) as z:
+with zipfile.ZipFile('dist/vs_syntactic_wizardry_0.46-mod.zip','w',zipfile.ZIP_DEFLATED) as z:
  for f in [p/'modinfo.json',*sorted(p.glob('assets/**/*'))]:
   if f.is_file():z.write(f,f.as_posix())
  z.write('bin/Release/net10.0/SyntacticWizardry.dll','SyntacticWizardry.dll')
-with zipfile.ZipFile('dist/vs_syntactic_wizardry_0.45-mod.zip') as z:
+with zipfile.ZipFile('dist/vs_syntactic_wizardry_0.46-mod.zip') as z:
  import json
  assert z.testzip() is None
  assert json.loads(z.read('modinfo.json'))['modid']=='syntacticwizardry'

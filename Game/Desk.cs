@@ -47,7 +47,7 @@ public sealed class ScribingDesk:BlockEntity {
  internal void Interact(IServerPlayer p,bool left){
   var slot=p.InventoryManager.ActiveHotbarSlot;
   string code=slot.Itemstack?.Collectible.Code.ToString()??"";
-  if(code=="game:parchment" && slot.Itemstack!.Attributes.GetString("text","")=="" && slot.Itemstack.Attributes.GetString("title","")==""){
+  if(code=="game:paper-parchment" && slot.Itemstack!.Attributes.GetString("text","")=="" && slot.Itemstack.Attributes.GetString("title","")==""){
    int count=Math.Min(slot.Itemstack.StackSize,slot.Itemstack.Collectible.MaxStackSize-(parchment?.StackSize??0));
    if(count>0){var taken=slot.TakeOut(count);if(parchment==null)parchment=taken;else parchment.StackSize+=count;slot.MarkDirty();MarkDirty(true);}return;
   }
