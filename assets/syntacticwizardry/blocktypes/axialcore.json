@@ -1,1 +1,67 @@
-{"code":"axialcore","entityClass":"WizardryAxialCore","drawtype":"JSON","shape":{"base":"block/axialcore"},"blockmaterial":"Metal","resistance":3,"creativeinventory":{"general":["*"]},"sideopaque":{"all":false},"sidesolid":{"all":false},"lightAbsorption":0,"entityBehaviors":[{"name":"Animatable"}],"textures":{"blue":{"base":"game:block/glass/blue"},"cupronickel1":{"base":"game:block/metal/sheet/cupronickel1"},"gold1":{"base":"game:block/metal/sheet/gold1"},"lead":{"base":"game:block/metal/tarnished/lead"},"green":{"base":"game:block/glass/green"},"copper1":{"base":"game:block/metal/sheet/copper1"},"riftblack":{"base":"syntacticwizardry:block/axialrift"}},"collisionbox":{"x1":0,"y1":0,"z1":0,"x2":1,"y2":2,"z2":1},"selectionbox":{"x1":0,"y1":0,"z1":0,"x2":1,"y2":2,"z2":1}}
+{
+  "code": "axialcore",
+  "entityClass": "WizardryAxialCore",
+  "drawtype": "JSON",
+  "shape": {
+    "base": "block/axialcore"
+  },
+  "blockmaterial": "Metal",
+  "resistance": 3,
+  "creativeinventory": {
+    "general": [
+      "*"
+    ]
+  },
+  "sideopaque": {
+    "all": false
+  },
+  "sidesolid": {
+    "all": false
+  },
+  "lightAbsorption": 0,
+  "entityBehaviors": [
+    {
+      "name": "Animatable"
+    }
+  ],
+  "textures": {
+    "blue": {
+      "base": "game:block/glass/blue"
+    },
+    "cupronickel1": {
+      "base": "game:block/metal/sheet/cupronickel1"
+    },
+    "gold1": {
+      "base": "game:block/metal/sheet/gold1"
+    },
+    "lead": {
+      "base": "game:block/metal/tarnished/lead"
+    },
+    "green": {
+      "base": "game:block/glass/green"
+    },
+    "copper1": {
+      "base": "game:block/metal/sheet/copper1"
+    },
+    "riftblack": {
+      "base": "syntacticwizardry:block/axialrift"
+    }
+  },
+  "collisionbox": {
+    "x1": 0,
+    "y1": 0,
+    "z1": 0,
+    "x2": 1,
+    "y2": 2,
+    "z2": 1
+  },
+  "selectionbox": {
+    "x1": 0,
+    "y1": 0,
+    "z1": 0,
+    "x2": 1,
+    "y2": 2,
+    "z2": 1
+  },
+  "class": "WizardryBlockAxialCore"
+}
