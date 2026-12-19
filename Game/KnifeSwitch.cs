@@ -16,7 +16,7 @@ public sealed class KnifeSwitch : BlockEntity {
   base.Initialize(api);
   if(api is ICoreClientAPI) {
    behavior=GetBehavior<Vintagestory.GameContent.BEBehaviorAnimatable>();
-   behavior?.animUtil?.InitializeAnimator("knifeswitch",null,null,new Vec3f(0,0,0));
+   behavior?.animUtil?.InitializeAnimator(Block.Code.ToString(),null,null,new Vec3f(0,0,0));
    if(opened) Play();
   }
  }

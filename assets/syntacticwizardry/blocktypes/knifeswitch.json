@@ -32,7 +32,7 @@
   ],
   "textures": {
     "base": {
-      "base": "game:block/stone/rock/{rock}"
+      "base": "game:block/stone/rock/{rock}1"
     },
     "copper": {
       "base": "game:block/metal/sheet/copper1"

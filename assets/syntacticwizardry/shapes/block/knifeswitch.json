@@ -2,7 +2,7 @@
   "textureWidth": 16,
   "textureHeight": 16,
   "textures": {
-    "base": "game:block/stone/rock/basalt",
+    "base": "game:block/stone/rock/basalt1",
     "copper": "game:block/metal/sheet/copper1",
     "rod": "game:block/metal/ingot/copper"
   },
@@ -717,7 +717,19 @@
           "frame": 0,
           "elements": {
             "lever": {
-              "rotationX": 0
+              "rotationX": 0,
+              "rotationY": 0,
+              "rotationZ": 0
+            }
+          }
+        },
+        {
+          "frame": 6,
+          "elements": {
+            "lever": {
+              "rotationX": -83.07692307692308,
+              "rotationY": 0,
+              "rotationZ": 0
             }
           }
         },
@@ -725,7 +737,9 @@
           "frame": 13,
           "elements": {
             "lever": {
-              "rotationX": -180
+              "rotationX": -180,
+              "rotationY": 0,
+              "rotationZ": 0
             }
           }
         }
@@ -742,7 +756,19 @@
           "frame": 0,
           "elements": {
             "lever": {
-              "rotationX": -180
+              "rotationX": -180,
+              "rotationY": 0,
+              "rotationZ": 0
+            }
+          }
+        },
+        {
+          "frame": 6,
+          "elements": {
+            "lever": {
+              "rotationX": -96.92307692307692,
+              "rotationY": 0,
+              "rotationZ": 0
             }
           }
         },
@@ -750,7 +776,9 @@
           "frame": 13,
           "elements": {
             "lever": {
-              "rotationX": 0
+              "rotationX": 0,
+              "rotationY": 0,
+              "rotationZ": 0
             }
           }
         }
