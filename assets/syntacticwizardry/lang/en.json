@@ -6,5 +6,7 @@
   "item-dormantdimensionalanchor": "Dormant Dimensional Anchor (Legacy)",
   "itemdesc-dormantdimensionalanchor": "Place this item alone in the crafting grid to convert it into a placeable anchor.",
   "block-dormantdimensionalanchor": "Dormant Dimensional Anchor",
-  "blockdesc-dormantdimensionalanchor": "An exquisite planetary gear sealed inside a glass sphere."
+  "blockdesc-dormantdimensionalanchor": "An exquisite planetary gear sealed inside a glass sphere.",
+  "block-activedimensionalanchor": "Active Dimensional Anchor",
+  "blockdesc-activedimensionalanchor": "A dimensional Rift suspended inside a glass sphere."
 }

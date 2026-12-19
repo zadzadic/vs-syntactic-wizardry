@@ -94,6 +94,21 @@ save(domain/'shapes/block/dormantdimensionalanchor.json',{
     'elements':elements
 })
 
+# Activation replaces the central gear with an independently rendered, miniature
+# vanilla Rift. The inventory model uses the Axial Core's static Rift sprite.
+shell = [e for e in elements if e['name'].startswith('glass-')]
+textures = {'glass':'syntacticwizardry:item/anchor-glass',
+            'riftblack':'syntacticwizardry:block/axialrift'}
+save(domain/'shapes/block/activedimensionalanchor.json',{
+    'textureWidth':16,'textureHeight':16,'textures':textures,'elements':shell
+})
+elements = shell.copy()
+box('rift-icon-ns',[3.5,3.5,7.99],[12.5,12.5,8.01],'riftblack',['north','south'],renderpass=2)
+box('rift-icon-ew',[7.99,3.5,3.5],[8.01,12.5,12.5],'riftblack',['east','west'],renderpass=2)
+save(domain/'shapes/block/activedimensionalanchor-inventory.json',{
+    'textureWidth':16,'textureHeight':16,'textures':textures,'elements':elements
+})
+
 # Small original RGBA textures. Sparse opaque highlights + transparent glass
 # preserve visibility of the gear with or without alpha blending.
 def png(path, fn):

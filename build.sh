@@ -9,16 +9,16 @@ mkdir -p dist
 python3 - <<'PY'
 import pathlib,zipfile
 p=pathlib.Path('.')
-with zipfile.ZipFile('dist/vs_syntactic_wizardry_0.24-mod.zip','w',zipfile.ZIP_DEFLATED) as z:
+with zipfile.ZipFile('dist/vs_syntactic_wizardry_0.25-mod.zip','w',zipfile.ZIP_DEFLATED) as z:
  for f in [p/'modinfo.json',*sorted(p.glob('assets/**/*'))]:
   if f.is_file():z.write(f,f.as_posix())
  z.write('bin/Release/net10.0/SyntacticWizardry.dll','SyntacticWizardry.dll')
-with zipfile.ZipFile('dist/vs_syntactic_wizardry_0.24-mod.zip') as z:
+with zipfile.ZipFile('dist/vs_syntactic_wizardry_0.25-mod.zip') as z:
  import json
  assert z.testzip() is None
  assert json.loads(z.read('modinfo.json'))['modid']=='syntacticwizardry'
  assert 'SyntacticWizardry.dll' in z.namelist()
  assert json.loads(z.read('assets/syntacticwizardry/blocktypes/dormantdimensionalanchor.json'))['sidesolid']['up'] is True
- for asset in ('itemtypes/dormantdimensionalanchor.json','blocktypes/dormantdimensionalanchor.json','shapes/block/dormantdimensionalanchor.json','shapes/item/dormantdimensionalanchor.json','recipes/grid/dormantdimensionalanchor-migrate.json','recipes/grid/dormantdimensionalanchor.json','textures/item/anchor-glass.png'):
+ for asset in ('itemtypes/dormantdimensionalanchor.json','blocktypes/dormantdimensionalanchor.json','shapes/block/dormantdimensionalanchor.json','shapes/item/dormantdimensionalanchor.json','blocktypes/activedimensionalanchor.json','shapes/block/activedimensionalanchor.json','shapes/block/activedimensionalanchor-inventory.json','recipes/grid/dormantdimensionalanchor-migrate.json','recipes/grid/dormantdimensionalanchor.json','textures/item/anchor-glass.png'):
   assert 'assets/syntacticwizardry/'+asset in z.namelist()
 PY

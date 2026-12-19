@@ -1,0 +1,77 @@
+{
+  "code": "activedimensionalanchor",
+  "drawtype": "JSON",
+  "shape": {
+    "base": "block/activedimensionalanchor"
+  },
+  "blockmaterial": "Glass",
+  "maxstacksize": 1,
+  "resistance": 1.5,
+  "replaceable": 0,
+  "lightAbsorption": 0,
+  "sideopaque": {
+    "all": false
+  },
+  "sidesolid": {
+    "north": false,
+    "east": false,
+    "south": false,
+    "west": false,
+    "up": true,
+    "down": false
+  },
+  "sideao": {
+    "all": false
+  },
+  "collisionbox": {
+    "x1": 0,
+    "y1": 0,
+    "z1": 0,
+    "x2": 1,
+    "y2": 1,
+    "z2": 1
+  },
+  "selectionbox": {
+    "x1": 0,
+    "y1": 0,
+    "z1": 0,
+    "x2": 1,
+    "y2": 1,
+    "z2": 1
+  },
+  "creativeinventory": {
+    "general": [
+      "*"
+    ]
+  },
+  "textures": {
+    "glass": {
+      "base": "syntacticwizardry:item/anchor-glass"
+    },
+    "bronze": {
+      "base": "syntacticwizardry:item/anchor-bronze"
+    },
+    "gold": {
+      "base": "syntacticwizardry:item/anchor-gold"
+    },
+    "steel": {
+      "base": "syntacticwizardry:item/anchor-steel"
+    },
+    "riftblack": {
+      "base": "syntacticwizardry:block/axialrift"
+    }
+  },
+  "drops": [
+    {
+      "type": "block",
+      "code": "syntacticwizardry:activedimensionalanchor",
+      "quantity": {
+        "avg": 1
+      }
+    }
+  ],
+  "entityClass": "WizardryActiveDimensionalAnchor",
+  "shapeInventory": {
+    "base": "block/activedimensionalanchor-inventory"
+  }
+}
