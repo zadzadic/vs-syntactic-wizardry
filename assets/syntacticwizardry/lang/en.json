@@ -9,5 +9,7 @@
   "blockdesc-dormantdimensionalanchor": "An exquisite planetary gear sealed inside a glass sphere.",
   "block-activedimensionalanchor": "Active Dimensional Anchor",
   "blockdesc-activedimensionalanchor": "A dimensional Rift suspended inside a glass sphere.",
-  "block-switch-*": "Switch"
+  "block-switch-*": "Switch",
+  "block-switchmounted-*": "Switch",
+  "block-axialcore-*": "Axial Core"
 }

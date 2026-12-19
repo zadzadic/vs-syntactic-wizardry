@@ -5,16 +5,17 @@ cd "$(dirname "$0")"
 python3 tools/generate_axialrift.py
 python3 tools/generate_dimensional_anchor.py
 python3 tools/validate_switch.py
+python3 tools/generate_placement_variants.py
 dotnet build SyntacticWizardry.csproj -c Release
 mkdir -p dist
 python3 - <<'PY'
 import pathlib,zipfile
 p=pathlib.Path('.')
-with zipfile.ZipFile('dist/vs_syntactic_wizardry_0.35-mod.zip','w',zipfile.ZIP_DEFLATED) as z:
+with zipfile.ZipFile('dist/vs_syntactic_wizardry_0.36-mod.zip','w',zipfile.ZIP_DEFLATED) as z:
  for f in [p/'modinfo.json',*sorted(p.glob('assets/**/*'))]:
   if f.is_file():z.write(f,f.as_posix())
  z.write('bin/Release/net10.0/SyntacticWizardry.dll','SyntacticWizardry.dll')
-with zipfile.ZipFile('dist/vs_syntactic_wizardry_0.35-mod.zip') as z:
+with zipfile.ZipFile('dist/vs_syntactic_wizardry_0.36-mod.zip') as z:
  import json
  assert z.testzip() is None
  assert json.loads(z.read('modinfo.json'))['modid']=='syntacticwizardry'

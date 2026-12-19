@@ -717,7 +717,57 @@
           "frame": 0,
           "elements": {
             "lever": {
-              "rotationX": 0,
+              "rotationX": 0.0,
+              "rotationY": 0,
+              "rotationZ": 0
+            }
+          }
+        },
+        {
+          "frame": 1,
+          "elements": {
+            "lever": {
+              "rotationX": -13.846153846153847,
+              "rotationY": 0,
+              "rotationZ": 0
+            }
+          }
+        },
+        {
+          "frame": 2,
+          "elements": {
+            "lever": {
+              "rotationX": -27.692307692307693,
+              "rotationY": 0,
+              "rotationZ": 0
+            }
+          }
+        },
+        {
+          "frame": 3,
+          "elements": {
+            "lever": {
+              "rotationX": -41.53846153846154,
+              "rotationY": 0,
+              "rotationZ": 0
+            }
+          }
+        },
+        {
+          "frame": 4,
+          "elements": {
+            "lever": {
+              "rotationX": -55.38461538461539,
+              "rotationY": 0,
+              "rotationZ": 0
+            }
+          }
+        },
+        {
+          "frame": 5,
+          "elements": {
+            "lever": {
+              "rotationX": -69.23076923076923,
               "rotationY": 0,
               "rotationZ": 0
             }
@@ -734,16 +784,77 @@
           }
         },
         {
+          "frame": 7,
+          "elements": {
+            "lever": {
+              "rotationX": -96.92307692307692,
+              "rotationY": 0,
+              "rotationZ": 0
+            }
+          }
+        },
+        {
+          "frame": 8,
+          "elements": {
+            "lever": {
+              "rotationX": -110.76923076923077,
+              "rotationY": 0,
+              "rotationZ": 0
+            }
+          }
+        },
+        {
+          "frame": 9,
+          "elements": {
+            "lever": {
+              "rotationX": -124.61538461538461,
+              "rotationY": 0,
+              "rotationZ": 0
+            }
+          }
+        },
+        {
+          "frame": 10,
+          "elements": {
+            "lever": {
+              "rotationX": -138.46153846153845,
+              "rotationY": 0,
+              "rotationZ": 0
+            }
+          }
+        },
+        {
+          "frame": 11,
+          "elements": {
+            "lever": {
+              "rotationX": -152.30769230769232,
+              "rotationY": 0,
+              "rotationZ": 0
+            }
+          }
+        },
+        {
+          "frame": 12,
+          "elements": {
+            "lever": {
+              "rotationX": -166.15384615384616,
+              "rotationY": 0,
+              "rotationZ": 0
+            }
+          }
+        },
+        {
           "frame": 13,
           "elements": {
             "lever": {
-              "rotationX": -180,
+              "rotationX": -180.0,
               "rotationY": 0,
               "rotationZ": 0
             }
           }
         }
-      ]
+      ],
+      "easeAnimationSpeed": false
     },
     {
       "name": "close",
@@ -756,7 +867,57 @@
           "frame": 0,
           "elements": {
             "lever": {
-              "rotationX": -180,
+              "rotationX": -180.0,
+              "rotationY": 0,
+              "rotationZ": 0
+            }
+          }
+        },
+        {
+          "frame": 1,
+          "elements": {
+            "lever": {
+              "rotationX": -166.15384615384616,
+              "rotationY": 0,
+              "rotationZ": 0
+            }
+          }
+        },
+        {
+          "frame": 2,
+          "elements": {
+            "lever": {
+              "rotationX": -152.30769230769232,
+              "rotationY": 0,
+              "rotationZ": 0
+            }
+          }
+        },
+        {
+          "frame": 3,
+          "elements": {
+            "lever": {
+              "rotationX": -138.46153846153845,
+              "rotationY": 0,
+              "rotationZ": 0
+            }
+          }
+        },
+        {
+          "frame": 4,
+          "elements": {
+            "lever": {
+              "rotationX": -124.61538461538461,
+              "rotationY": 0,
+              "rotationZ": 0
+            }
+          }
+        },
+        {
+          "frame": 5,
+          "elements": {
+            "lever": {
+              "rotationX": -110.76923076923077,
               "rotationY": 0,
               "rotationZ": 0
             }
@@ -773,16 +934,77 @@
           }
         },
         {
+          "frame": 7,
+          "elements": {
+            "lever": {
+              "rotationX": -83.07692307692308,
+              "rotationY": 0,
+              "rotationZ": 0
+            }
+          }
+        },
+        {
+          "frame": 8,
+          "elements": {
+            "lever": {
+              "rotationX": -69.23076923076923,
+              "rotationY": 0,
+              "rotationZ": 0
+            }
+          }
+        },
+        {
+          "frame": 9,
+          "elements": {
+            "lever": {
+              "rotationX": -55.38461538461539,
+              "rotationY": 0,
+              "rotationZ": 0
+            }
+          }
+        },
+        {
+          "frame": 10,
+          "elements": {
+            "lever": {
+              "rotationX": -41.53846153846154,
+              "rotationY": 0,
+              "rotationZ": 0
+            }
+          }
+        },
+        {
+          "frame": 11,
+          "elements": {
+            "lever": {
+              "rotationX": -27.692307692307693,
+              "rotationY": 0,
+              "rotationZ": 0
+            }
+          }
+        },
+        {
+          "frame": 12,
+          "elements": {
+            "lever": {
+              "rotationX": -13.846153846153847,
+              "rotationY": 0,
+              "rotationZ": 0
+            }
+          }
+        },
+        {
           "frame": 13,
           "elements": {
             "lever": {
-              "rotationX": 0,
+              "rotationX": 0.0,
               "rotationY": 0,
               "rotationZ": 0
             }
           }
         }
-      ]
+      ],
+      "easeAnimationSpeed": false
     }
   ]
 }

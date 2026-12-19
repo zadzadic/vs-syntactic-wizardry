@@ -8,7 +8,7 @@ public sealed class AxialCore : BlockEntity {
   if(api is not ICoreClientAPI capi)return;
   var anim=GetBehavior<Vintagestory.GameContent.BEBehaviorAnimatable>()?.animUtil;
   if(anim!=null){
-   anim.InitializeAnimator("axialcore",null,null,new Vec3f(0,0,0));
+   anim.InitializeAnimator(Block.Code.ToString(),null,null,new Vec3f(0,0,0));
    anim.StartAnimation(new AnimationMetaData{Animation="xidle",Code="xidle",AnimationSpeed=1});
   }
  }
@@ -16,6 +16,25 @@ public sealed class AxialCore : BlockEntity {
 
 public sealed class BlockAxialCore : Block {
  private AxialResearchDialog? dialog;
+ public override bool TryPlaceBlock(IWorldAccessor world, IPlayer byPlayer, ItemStack itemstack, BlockSelection blockSel, ref string failureCode) {
+  // The original model's front plane faces north; choose the cardinal side
+  // nearest to the player. Keep original ID for north-facing and old saves.
+  var pos=byPlayer.Entity.Pos;
+  double dx=pos.X-(blockSel.Position.X+0.5), dz=pos.Z-(blockSel.Position.Z+0.5);
+  string facing=System.Math.Abs(dx)>System.Math.Abs(dz) ? (dx>0?"east":"west") : (dz>0?"south":"north");
+  string path=facing=="north" ? "axialcore" : "axialcore-"+facing;
+  if(world.GetBlock(new AssetLocation(Code.Domain,path)) is not BlockAxialCore target) {
+   failureCode="notplaceable"; return false;
+  }
+  return target.PlaceVariant(world,byPlayer,itemstack,blockSel,ref failureCode);
+ }
+ private bool PlaceVariant(IWorldAccessor world,IPlayer byPlayer,ItemStack itemstack,BlockSelection blockSel,ref string failureCode)
+  => base.TryPlaceBlock(world,byPlayer,itemstack,blockSel,ref failureCode);
+ public override ItemStack OnPickBlock(IWorldAccessor world,BlockPos pos) {
+  var item=world.GetBlock(new AssetLocation(Code.Domain,"axialcore"));
+  return item==null ? base.OnPickBlock(world,pos) : new ItemStack(item);
+ }
+
  public override bool OnBlockInteractStart(IWorldAccessor world, IPlayer byPlayer, BlockSelection blockSel) {
   if(world.Api is ICoreClientAPI capi && byPlayer.PlayerUID == capi.World.Player.PlayerUID) {
    if(dialog?.IsOpened() == true) return true;
