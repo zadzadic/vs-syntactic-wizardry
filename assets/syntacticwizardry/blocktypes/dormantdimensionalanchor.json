@@ -13,7 +13,12 @@
     "all": false
   },
   "sidesolid": {
-    "all": false
+    "north": false,
+    "east": false,
+    "south": false,
+    "west": false,
+    "up": true,
+    "down": false
   },
   "sideao": {
     "all": false
