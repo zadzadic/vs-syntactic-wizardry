@@ -24,6 +24,9 @@ public sealed class DimensionalAnchorSystem : ModSystem
         weather = api.ModLoader.GetModSystem<WeatherSystemServer>();
         weather.OnLightningImpactEnd += OnStrike;
         api.ChatCommands.GetOrCreate("sw")
+            .WithDescription("Syntactic Wizardry administrator commands")
+            .RequiresPrivilege(Privilege.controlserver)
+            .HandleWith(args => TextCommandResult.Success("Use /sw testlightning while aiming at a block."))
             .BeginSubCommand("testlightning")
             .WithDescription("Spawn vanilla lightning at the selected block")
             .RequiresPrivilege(Privilege.controlserver)
