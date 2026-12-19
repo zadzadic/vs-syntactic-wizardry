@@ -208,7 +208,7 @@ internal sealed class AnchorRiftRenderer : IRenderer
         if (tendrilMeshes[variant] != null) return tendrilMeshes[variant]!;
         const int steps = 24;
         int vertices = (steps + 1) * 2;
-        var mesh = new MeshData(vertices, steps * 6, true, false, true, true);
+        var mesh = new MeshData(vertices, steps * 6, false, true, true, true);
         var random = new Random(1031 + 137 * variant);
         float phase = (float)(random.NextDouble() * Math.PI * 2);
         float phase2 = (float)(random.NextDouble() * Math.PI * 2);
