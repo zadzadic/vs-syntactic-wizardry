@@ -31,22 +31,22 @@ jobs:
       - name: Compile and package
         run: bash build.sh
       - name: Package development source
-        run: git archive --format=zip --output=dist/vs_syntactic_wizardry_0.41-development.zip HEAD
+        run: git archive --format=zip --output=dist/vs_syntactic_wizardry_0.42-development.zip HEAD
       - name: Upload development source
         uses: actions/upload-artifact@v4
         with:
-          name: vs_syntactic_wizardry_0.41-development
-          path: dist/vs_syntactic_wizardry_0.41-development.zip
+          name: vs_syntactic_wizardry_0.42-development
+          path: dist/vs_syntactic_wizardry_0.42-development.zip
           if-no-files-found: error
       - name: Upload installable mod
         uses: actions/upload-artifact@v4
         with:
-          name: vs_syntactic_wizardry_0.41-mod
-          path: dist/vs_syntactic_wizardry_0.41-mod.zip
+          name: vs_syntactic_wizardry_0.42-mod
+          path: dist/vs_syntactic_wizardry_0.42-mod.zip
           if-no-files-found: error
       - name: Publish direct installable ZIP
         if: github.event_name == 'push' && github.ref == 'refs/heads/axialcore'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create v0.0.41-axialcore --target "$GITHUB_SHA" --title "Vintage Story v0.41" --notes "Continuous animated Axial Core electric arc." --prerelease dist/vs_syntactic_wizardry_0.41-mod.zip dist/vs_syntactic_wizardry_0.41-development.zip
+          gh release create v0.0.42-axialcore --target "$GITHUB_SHA" --title "Vintage Story v0.42" --notes "Add the Aetheric Forge three-block machine." --prerelease dist/vs_syntactic_wizardry_0.42-mod.zip dist/vs_syntactic_wizardry_0.42-development.zip

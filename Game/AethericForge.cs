@@ -1,0 +1,242 @@
+using Vintagestory.API.Common;
+using Vintagestory.API.Client;
+using Vintagestory.API.Datastructures;
+using Vintagestory.API.MathTools;
+using Vintagestory.API.Server;
+
+namespace SyntacticWizardry.Game;
+
+public sealed class BlockAethericForge : Block
+{
+    // Server-side synchronous swaps and teardown must not recursively remove
+    // other parts of the same machine.
+    [ThreadStatic] private static int internalChange;
+    internal string Part => Code.Path.Split('-')[1];
+    internal string Facing => Code.Path.Split('-')[2];
+    private int Index => Part == "left" ? 0 : Part == "right" ? 2 : 1;
+    private static BlockFacing Right(string facing) => facing switch
+    {
+        "north" => BlockFacing.EAST, "east" => BlockFacing.SOUTH,
+        "south" => BlockFacing.WEST, _ => BlockFacing.NORTH
+    };
+
+    internal static BlockPos At(BlockPos root, string facing, int index)
+    {
+        var p = root.Copy();
+        for (int i = 0; i < index; i++) p = p.AddCopy(Right(facing));
+        return p;
+    }
+
+    private BlockPos Root(BlockPos pos)
+    {
+        var p = pos.Copy();
+        for (int i = 0; i < Index; i++) p = p.AddCopy(Right(Facing).Opposite);
+        return p;
+    }
+
+    private static BlockAethericForge? Find(IWorldAccessor world, string part, string facing) =>
+        world.GetBlock(new AssetLocation("syntacticwizardry", $"aethericforge-{part}-{facing}")) as BlockAethericForge;
+
+    private static bool Matches(Block block, string facing, int index) =>
+        block is BlockAethericForge forge && forge.Facing == facing && forge.Index == index;
+
+    internal static bool Complete(IWorldAccessor world, BlockPos root, string facing)
+    {
+        for (int i = 0; i < 3; i++)
+            if (!Matches(world.BlockAccessor.GetBlock(At(root,facing,i)),facing,i)) return false;
+        return true;
+    }
+
+    internal static void SetSpiral(IWorldAccessor world, BlockPos root, string facing, bool active)
+    {
+        if (world.Side != EnumAppSide.Server || !Complete(world, root, facing)) return;
+        var pos = At(root, facing, 1);
+        var target = Find(world, active ? "active" : "middle", facing);
+        if (target == null || world.BlockAccessor.GetBlock(pos).Id == target.Id) return;
+        internalChange++;
+        try { world.BlockAccessor.SetBlock(target.Id, pos); }
+        finally { internalChange--; }
+    }
+
+    public override bool TryPlaceBlock(IWorldAccessor world, IPlayer byPlayer, ItemStack itemstack, BlockSelection blockSel, ref string failureCode)
+    {
+        string facing = SuggestedHVOrientation(byPlayer,blockSel)[0].Opposite.Code;
+        string[] names = { "left", "middle", "right" };
+        var parts = names.Select(n => Find(world,n,facing)).ToArray();
+        if (parts.Any(b => b == null)) { failureCode = "notplaceable"; return false; }
+        var selections = Enumerable.Range(0,3).Select(i => new BlockSelection {
+            Position = At(blockSel.Position,facing,i), Face = BlockFacing.UP
+        }).ToArray();
+        for (int i=0;i<3;i++)
+        {
+            if (!world.Claims.TryAccess(byPlayer,selections[i].Position,EnumBlockAccessFlags.BuildOrBreak)
+                || !parts[i]!.CanPlaceBlock(world,byPlayer,selections[i],ref failureCode)) return false;
+        }
+        // Validate the entire footprint before the first block is placed.
+        for(int i=0;i<3;i++) parts[i]!.DoPlaceBlock(world,byPlayer,selections[i],itemstack);
+        return true;
+    }
+
+    public override void OnBlockRemoved(IWorldAccessor world, BlockPos pos)
+    {
+        if (world.Side == EnumAppSide.Server && internalChange == 0)
+        {
+            var root = Root(pos);
+            internalChange++;
+            try
+            {
+                for (int i=0;i<3;i++)
+                {
+                    if (i==Index) continue;
+                    var other = At(root,Facing,i);
+                    if(Matches(world.BlockAccessor.GetBlock(other),Facing,i)) world.BlockAccessor.SetBlock(0,other);
+                }
+            }
+            finally { internalChange--; }
+        }
+        base.OnBlockRemoved(world,pos);
+    }
+
+    public override ItemStack OnPickBlock(IWorldAccessor world, BlockPos pos) =>
+        new ItemStack(Find(world,"left","north")!);
+
+    public override ItemStack[] GetDrops(IWorldAccessor world, BlockPos pos, IPlayer byPlayer, float dropQuantityMultiplier=1f) =>
+        new[] { OnPickBlock(world,pos) };
+
+    public override bool OnBlockInteractStart(IWorldAccessor world, IPlayer byPlayer, BlockSelection blockSel)
+    {
+        if (world.Side != EnumAppSide.Server) return true;
+        var root=Root(blockSel.Position);
+        if (!Complete(world,root,Facing) || world.BlockAccessor.GetBlockEntity(root) is not AethericForge forge)
+            return true;
+        // Interactions affect the common controller; protect all three positions.
+        for(int i=0;i<3;i++)
+            if(!world.Claims.TryAccess(byPlayer,At(root,Facing,i),EnumBlockAccessFlags.Use)) return true;
+
+        if (Part=="left") forge.Feed(byPlayer);
+        else if (Part=="right") forge.TakeOutput(byPlayer);
+        else if (byPlayer is IServerPlayer player)
+            player.SendMessage(0,forge.IsActive ? "Forge active. Magic Schema processing is not yet available." : "Feed the chute with gears to activate the forge.",EnumChatType.Notification);
+        return true;
+    }
+
+    public override string GetPlacedBlockInfo(IWorldAccessor world, BlockPos pos, IPlayer forPlayer)
+    {
+        if(world.BlockAccessor.GetBlockEntity(Root(pos)) is not AethericForge forge)
+            return base.GetPlacedBlockInfo(world,pos,forPlayer);
+        return Part switch {
+            "left" => forge.InputInfo + "\nRight-click with a gear to insert; empty hand to retrieve.",
+            "right" => forge.OutputInfo,
+            _ => forge.IsActive ? "Active — awaiting Magic Schema" : "Inactive — feed the chute"
+        };
+    }
+}
+
+// One controller owns all stored ingredients and the single output slot.
+public sealed class AethericForge : BlockEntity
+{
+    private ItemStack? rusty, temporal, output;
+    internal bool IsActive => (rusty?.StackSize??0)+(temporal?.StackSize??0)>0;
+    internal string InputInfo => $"Rusty gears: {rusty?.StackSize??0}\nTemporal gears: {temporal?.StackSize??0}";
+    internal string OutputInfo => output == null ? "Output: empty (1 slot)" : "Output: "+output.GetName();
+
+    private void StateChanged()
+    {
+        MarkDirty();
+        if(Block is BlockAethericForge block && Api?.Side==EnumAppSide.Server)
+            BlockAethericForge.SetSpiral(Api.World,Pos,block.Facing,IsActive);
+    }
+
+    internal void Feed(IPlayer player)
+    {
+        if(Api?.Side!=EnumAppSide.Server) return;
+        var slot=player.InventoryManager.ActiveHotbarSlot;
+        if(slot.Empty)
+        {
+            // Recover a gear when no spell recipe exists yet; no resource loss.
+            if(rusty!=null) ReturnOne(ref rusty,player);
+            else if(temporal!=null) ReturnOne(ref temporal,player);
+            return;
+        }
+        string code=slot.Itemstack!.Collectible.Code.ToString();
+        if(code=="game:gear-rusty") Insert(ref rusty,slot);
+        else if(code=="game:gear-temporal") Insert(ref temporal,slot);
+        else if(player is IServerPlayer serverPlayer)
+            serverPlayer.SendMessage(0,"The chute currently accepts rusty and temporal gears.",EnumChatType.Notification);
+    }
+
+    private void Insert(ref ItemStack? stored,ItemSlot source)
+    {
+        if(stored!=null && stored.StackSize>=Math.Min(64,stored.Collectible.MaxStackSize)) return;
+        ItemStack one=source.TakeOut(1);
+        if(one==null || one.StackSize!=1) return;
+        if(stored==null)stored=one;
+        else stored.StackSize++;
+        source.MarkDirty();
+        StateChanged();
+    }
+
+    private void ReturnOne(ref ItemStack? stored,IPlayer player)
+    {
+        if(stored==null)return;
+        var one=stored.Clone();one.StackSize=1;
+        if(!player.InventoryManager.TryGiveItemstack(one,true)) return;
+        stored.StackSize--;
+        if(stored.StackSize<=0)stored=null;
+        StateChanged();
+    }
+
+    // Future spell creation hands the completed item to the single, read-only
+    // output slot. It must not consume ingredients if this method returns false.
+    internal bool TryDepositFinishedSpell(ItemStack spell)
+    {
+        if(Api?.Side!=EnumAppSide.Server || !IsActive || output!=null || spell.StackSize!=1
+           || Block is not BlockAethericForge block || !BlockAethericForge.Complete(Api.World,Pos,block.Facing)) return false;
+        output=spell.Clone();
+        MarkDirty();
+        return true;
+    }
+    internal void TakeOutput(IPlayer player)
+    {
+        if(Api?.Side!=EnumAppSide.Server || output==null)return;
+        if(player.InventoryManager.TryGiveItemstack(output.Clone(),true))
+        {output=null;MarkDirty();}
+    }
+
+    public override void ToTreeAttributes(ITreeAttribute tree)
+    {
+        base.ToTreeAttributes(tree);
+        if(rusty!=null)tree.SetItemstack("rusty",rusty);else tree.RemoveAttribute("rusty");
+        if(temporal!=null)tree.SetItemstack("temporal",temporal);else tree.RemoveAttribute("temporal");
+        if(output!=null)tree.SetItemstack("output",output);else tree.RemoveAttribute("output");
+    }
+    public override void FromTreeAttributes(ITreeAttribute tree,IWorldAccessor world)
+    {
+        base.FromTreeAttributes(tree,world);
+        rusty=tree.GetItemstack("rusty");temporal=tree.GetItemstack("temporal");output=tree.GetItemstack("output");
+        rusty?.ResolveBlockOrItem(world);temporal?.ResolveBlockOrItem(world);output?.ResolveBlockOrItem(world);
+    }
+    public override void OnBlockRemoved()
+    {
+        if(Api?.Side==EnumAppSide.Server)
+        {
+            foreach(var stack in new[]{rusty,temporal,output})
+                if(stack?.StackSize>0)Api.World.SpawnItemEntity(stack.Clone(),Pos.ToVec3d().Add(.5,.5,.5));
+            rusty=temporal=output=null;
+        }
+        base.OnBlockRemoved();
+    }
+}
+
+public sealed class ForgeSpiral : BlockEntity
+{
+    public override void Initialize(ICoreAPI api)
+    {
+        base.Initialize(api);
+        if(api is not ICoreClientAPI)return;
+        var animator=GetBehavior<Vintagestory.GameContent.BEBehaviorAnimatable>()?.animUtil;
+        if(animator==null)return;
+        animator.InitializeAnimator(Block.Code.ToString(),null,null,new Vec3f(0,0,0));
+        animator.StartAnimation(new AnimationMetaData{Animation="forgespiral",Code="forgespiral",AnimationSpeed=1});
+    }
+}

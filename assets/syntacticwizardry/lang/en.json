@@ -12,5 +12,7 @@
   "block-switch-*": "Switch",
   "block-switchmounted-*": "Switch",
   "block-axialcore-*": "Axial Core",
-  "block-desk-*": "Antique Desk"
+  "block-desk-*": "Antique Desk",
+  "block-aethericforge-*": "Aetheric Forge",
+  "blockdesc-aethericforge-left-north": "A three-block machine: input chute, runic chamber and output display."
 }
