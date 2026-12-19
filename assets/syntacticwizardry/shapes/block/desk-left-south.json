@@ -2,8 +2,8 @@
   "textureWidth": 16,
   "textureHeight": 16,
   "textures": {
-    "wood": "game:block/wood/planks/oak",
-    "trim": "game:block/wood/planks/oak",
+    "wood": "game:block/wood/planks/oak1",
+    "trim": "game:block/wood/planks/oak1",
     "brass": "game:block/metal/ingot/brass"
   },
   "elements": [

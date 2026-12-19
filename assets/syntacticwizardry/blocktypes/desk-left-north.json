@@ -21,10 +21,10 @@
   },
   "textures": {
     "wood": {
-      "base": "game:block/wood/planks/{wood}"
+      "base": "game:block/wood/planks/{wood}1"
     },
     "trim": {
-      "base": "game:block/wood/planks/{wood}"
+      "base": "game:block/wood/planks/{wood}1"
     },
     "brass": {
       "base": "game:block/metal/ingot/brass"
