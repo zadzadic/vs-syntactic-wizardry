@@ -122,21 +122,26 @@ right += [box("TopFront",(1,14.6,1),(15,15.2,2),"brass"),
           box("TopGlass",(2,14.7,2),(14,14.85,14),"glass",renderPass=3)]
 
 models={"left":left,"middle":middle,"active":middle+[runes],"right":right}
+# Preserve old block IDs for existing worlds, but expose only the single cauldron.
+standalone=[e for e in middle if not e["name"].startswith("Duct")]
+models.update({"cauldron":standalone,"lit":standalone+[runes]})
 for direction,angle in {"north":0,"east":-90,"south":180,"west":90}.items():
     for part,elements in models.items():
+        if part in ("cauldron","lit") and direction!="north": continue
         code=f"aethericforge-{part}-{direction}"
         shape={"textureWidth":16,"textureHeight":16,"textures":textures,"elements":copy.deepcopy(elements)}
         if angle:
             shape["elements"]=[{"name":"ForgeOrientation","from":[0,0,0],"to":[0,0,0],"rotationOrigin":[8,8,8],"rotationY":angle,"faces":{},"children":shape["elements"]}]
-        if part=="active": shape["animations"]=[animation]
+        if part in ("active","lit"): shape["animations"]=[animation]
         save(root/"shapes/block"/(code+".json"),shape)
         b={"code":code,"class":"WizardryAethericForge","drawtype":"JSON","shape":{"base":"block/"+code},
            "blockmaterial":"Metal","resistance":3,"maxstacksize":1,"replaceable":0,
-           "creativeinventory":{"general":["*"]} if part=="left" and direction=="north" else {},
+           "creativeinventory":{"general":["*"]} if part=="cauldron" and direction=="north" else {},
            "textures":{k:{"base":v} for k,v in textures.items()},"sideopaque":{"all":False},"sidesolid":{"all":False},
-           "collisionbox":{"x1":0,"y1":0,"z1":0,"x2":1,"y2":.48 if part in ("middle","active") else 1,"z2":1},
+           "collisionbox":{"x1":0,"y1":0,"z1":0,"x2":1,"y2":.48 if part in ("middle","active","cauldron","lit") else 1,"z2":1},
            "selectionbox":{"x1":0,"y1":0,"z1":0,"x2":1,"y2":1,"z2":1}}
-        if part=="left": b["entityClass"]="WizardryAethericForge"
+        if part in ("left","cauldron","lit"): b["entityClass"]="WizardryAethericForge"
+        if part in ("cauldron","lit"): b["entityBehaviors"]=[{"name":"Animatable"}]
         if part=="active":
             b["entityClass"]="WizardryForgeSpiral"
             b["entityBehaviors"]=[{"name":"Animatable"}]
@@ -149,7 +154,7 @@ raw=b"".join(b"\0"+bytes((180,149,255,255))*n for _ in range(n))
 def chunk(k,d):return struct.pack(">I",len(d))+k+d+struct.pack(">I",zlib.crc32(k+d)&0xffffffff)
 p.write_bytes(b"\x89PNG\r\n\x1a\n"+chunk(b"IHDR",struct.pack(">IIBBBBB",n,n,8,6,0,0,0))+chunk(b"IDAT",zlib.compress(raw))+chunk(b"IEND",b""))
 assert len(spiral)==24
-print("Generated 16 Aetheric Forge block and shape variants.")
+print("Generated Aetheric Forge block and shape variants.")
 
 # Self-contained polished stone texture; avoids guessed vanilla asset paths.
 p=root/"textures/block/forge-polished-stone.png"

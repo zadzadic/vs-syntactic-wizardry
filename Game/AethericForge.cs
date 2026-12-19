@@ -13,6 +13,7 @@ public sealed class BlockAethericForge : Block
     [ThreadStatic] private static int internalChange;
     internal string Part => Code.Path.Split('-')[1];
     internal string Facing => Code.Path.Split('-')[2];
+    internal bool Single => Part == "cauldron" || Part == "lit";
     private int Index => Part == "left" ? 0 : Part == "right" ? 2 : 1;
     private static BlockFacing Right(string facing) => facing switch
     {
@@ -29,6 +30,7 @@ public sealed class BlockAethericForge : Block
 
     private BlockPos Root(BlockPos pos)
     {
+        if (Single) return pos.Copy();
         var p = pos.Copy();
         for (int i = 0; i < Index; i++) p = p.AddCopy(Right(Facing).Opposite);
         return p;
@@ -60,6 +62,7 @@ public sealed class BlockAethericForge : Block
 
     public override bool TryPlaceBlock(IWorldAccessor world, IPlayer byPlayer, ItemStack itemstack, BlockSelection blockSel, ref string failureCode)
     {
+        if (Single) return base.TryPlaceBlock(world,byPlayer,itemstack,blockSel,ref failureCode);
         string facing = SuggestedHVOrientation(byPlayer,blockSel)[0].Opposite.Code;
         string[] names = { "left", "middle", "right" };
         var parts = names.Select(n => Find(world,n,facing)).ToArray();
@@ -79,7 +82,7 @@ public sealed class BlockAethericForge : Block
 
     public override void OnBlockRemoved(IWorldAccessor world, BlockPos pos)
     {
-        if (world.Side == EnumAppSide.Server && internalChange == 0)
+        if (!Single && world.Side == EnumAppSide.Server && internalChange == 0)
         {
             var root = Root(pos);
             internalChange++;
@@ -98,7 +101,7 @@ public sealed class BlockAethericForge : Block
     }
 
     public override ItemStack OnPickBlock(IWorldAccessor world, BlockPos pos) =>
-        new ItemStack(Find(world,"left","north")!);
+        new ItemStack(Find(world,"cauldron","north")!);
 
     public override ItemStack[] GetDrops(IWorldAccessor world, BlockPos pos, IPlayer byPlayer, float dropQuantityMultiplier=1f) =>
         new[] { OnPickBlock(world,pos) };
@@ -107,13 +110,14 @@ public sealed class BlockAethericForge : Block
     {
         if (world.Side != EnumAppSide.Server) return true;
         var root=Root(blockSel.Position);
-        if (!Complete(world,root,Facing) || world.BlockAccessor.GetBlockEntity(root) is not AethericForge forge)
+        if ((!Single && !Complete(world,root,Facing)) || world.BlockAccessor.GetBlockEntity(root) is not AethericForge forge)
             return true;
         // Interactions affect the common controller; protect all three positions.
-        for(int i=0;i<3;i++)
+        for(int i=0;i<(Single?1:3);i++)
             if(!world.Claims.TryAccess(byPlayer,At(root,Facing,i),EnumBlockAccessFlags.Use)) return true;
 
-        if (Part=="left") forge.Feed(byPlayer);
+        if (Single) forge.Feed(byPlayer);
+        else if (Part=="left") forge.Feed(byPlayer);
         else if (Part=="right") forge.TakeOutput(byPlayer);
         else if (byPlayer is IServerPlayer player)
             player.SendMessage(0,forge.IsActive ? "Forge active. Magic Schema processing is not yet available." : "Feed the chute with gears to activate the forge.",EnumChatType.Notification);
@@ -124,6 +128,7 @@ public sealed class BlockAethericForge : Block
     {
         if(world.BlockAccessor.GetBlockEntity(Root(pos)) is not AethericForge forge)
             return base.GetPlacedBlockInfo(world,pos,forPlayer);
+        if (Single) return forge.InputInfo + "\n" + (forge.IsActive ? "Active" : "Inactive") + "\nRight-click with gears to insert; empty hand to retrieve.";
         return Part switch {
             "left" => forge.InputInfo + "\nRight-click with a gear to insert; empty hand to retrieve.",
             "right" => forge.OutputInfo,
@@ -136,6 +141,25 @@ public sealed class BlockAethericForge : Block
 public sealed class AethericForge : BlockEntity
 {
     private ItemStack? rusty, temporal, output;
+    private bool spiralStarted;
+    public override void Initialize(ICoreAPI api)
+    {
+        base.Initialize(api);
+        if(api.Side==EnumAppSide.Client && Block is BlockAethericForge b && b.Single) RegisterGameTickListener(UpdateSpiral,100);
+    }
+    private void UpdateSpiral(float dt)
+    {
+        var block=Api.World.BlockAccessor.GetBlock(Pos) as BlockAethericForge;
+        var animator=GetBehavior<Vintagestory.GameContent.BEBehaviorAnimatable>()?.animUtil;
+        if(animator==null || block==null) return;
+        bool active=block.Part=="lit";
+        if(active==spiralStarted) return;
+        if(active) {
+            animator.InitializeAnimator(block.Code.ToString(),null,null,new Vec3f(0,0,0));
+            animator.StartAnimation(new AnimationMetaData{Animation="forgespiral",Code="forgespiral",AnimationSpeed=1});
+        } else animator.StopAnimation("forgespiral");
+        spiralStarted=active;
+    }
     internal bool IsActive => (rusty?.StackSize??0)+(temporal?.StackSize??0)>0;
     internal string InputInfo => $"Rusty gears: {rusty?.StackSize??0}\nTemporal gears: {temporal?.StackSize??0}";
     internal string OutputInfo => output == null ? "Output: empty (1 slot)" : "Output: "+output.GetName();
@@ -144,7 +168,15 @@ public sealed class AethericForge : BlockEntity
     {
         MarkDirty();
         if(Block is BlockAethericForge block && Api?.Side==EnumAppSide.Server)
-            BlockAethericForge.SetSpiral(Api.World,Pos,block.Facing,IsActive);
+            {
+            if (block.Single)
+            {
+                var target=Api.World.GetBlock(new AssetLocation("syntacticwizardry", IsActive ? "aethericforge-lit-north" : "aethericforge-cauldron-north"));
+                if(target!=null && target.Id!=block.Id) Api.World.BlockAccessor.ExchangeBlock(target.Id,Pos);
+                MarkDirty(true);
+            }
+            else BlockAethericForge.SetSpiral(Api.World,Pos,block.Facing,IsActive);
+        }
     }
 
     internal void Feed(IPlayer player)
@@ -162,7 +194,7 @@ public sealed class AethericForge : BlockEntity
         if(code=="game:gear-rusty") Insert(ref rusty,slot);
         else if(code=="game:gear-temporal") Insert(ref temporal,slot);
         else if(player is IServerPlayer serverPlayer)
-            serverPlayer.SendMessage(0,"The chute currently accepts rusty and temporal gears.",EnumChatType.Notification);
+            serverPlayer.SendMessage(0,"The forge currently accepts rusty and temporal gears.",EnumChatType.Notification);
     }
 
     private void Insert(ref ItemStack? stored,ItemSlot source)
@@ -191,7 +223,7 @@ public sealed class AethericForge : BlockEntity
     internal bool TryDepositFinishedSpell(ItemStack spell)
     {
         if(Api?.Side!=EnumAppSide.Server || !IsActive || output!=null || spell.StackSize!=1
-           || Block is not BlockAethericForge block || !BlockAethericForge.Complete(Api.World,Pos,block.Facing)) return false;
+           || Block is not BlockAethericForge block || (!block.Single && !BlockAethericForge.Complete(Api.World,Pos,block.Facing))) return false;
         output=spell.Clone();
         MarkDirty();
         return true;
