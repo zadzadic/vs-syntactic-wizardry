@@ -328,6 +328,11 @@ public sealed class AethericForge : BlockEntity
         rusty?.ResolveBlockOrItem(world);temporal?.ResolveBlockOrItem(world);output?.ResolveBlockOrItem(world);
         schema=tree.GetItemstack("schema");schema?.ResolveBlockOrItem(world);activationLocked=tree.GetBool("activationLocked")||schema!=null||output!=null;
         try{requirements=JsonSerializer.Deserialize<MaterialRequirement[]>(tree.GetString("requirements","[]"))??Array.Empty<MaterialRequirement>();}catch(JsonException){requirements=Array.Empty<MaterialRequirement>();}
+        requirements=requirements.Select(req=>req.Name switch {
+            "Clear quartz"=>req with { Codes=new[]{"game:clearquartz"} },
+            "Sulfur"=>req with { Codes=new[]{"game:ore-sulfur"} },
+            _=>req
+        }).ToArray();
         ingredientIndex=Math.Clamp(tree.GetInt("ingredientIndex"),0,requirements.Length);ingredientPaid=ingredientIndex<requirements.Length?Math.Clamp(tree.GetInt("ingredientPaid"),0,requirements[ingredientIndex].Quantity):0;
     }
     public override void OnBlockRemoved()

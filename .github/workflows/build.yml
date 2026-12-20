@@ -30,31 +30,27 @@ jobs:
         run: |
           find "$VINTAGE_STORY/assets" -iname '*parchment*' -o -iname '*quill*'
           find "$VINTAGE_STORY/assets" -iname '*parchment*.json' -exec sh -c 'echo "$1"; cat "$1"' _ {} \;
-      - name: Inspect ingredient IDs
-        run: |
-          find "$VINTAGE_STORY/assets" -path '*/itemtypes/*' -name '*.json' -print0 | xargs -0 grep -ilE 'quartz|lapislazuli|magnetite' | while read -r f; do echo "$f"; cat "$f"; done
-          grep -i 'clear quartz' "$VINTAGE_STORY/assets/survival/lang/en.json" || true
       - name: Run spell engine tests
         run: dotnet run --project tests/CoreTests.csproj -c Release
       - name: Compile and package
         run: bash build.sh
       - name: Package development source
-        run: git archive --format=zip --output=dist/vs_syntactic_wizardry_0.54-development.zip HEAD
+        run: git archive --format=zip --output=dist/vs_syntactic_wizardry_0.55-development.zip HEAD
       - name: Upload development source
         uses: actions/upload-artifact@v4
         with:
-          name: vs_syntactic_wizardry_0.54-development
-          path: dist/vs_syntactic_wizardry_0.54-development.zip
+          name: vs_syntactic_wizardry_0.55-development
+          path: dist/vs_syntactic_wizardry_0.55-development.zip
           if-no-files-found: error
       - name: Upload installable mod
         uses: actions/upload-artifact@v4
         with:
-          name: vs_syntactic_wizardry_0.54-mod
-          path: dist/vs_syntactic_wizardry_0.54-mod.zip
+          name: vs_syntactic_wizardry_0.55-mod
+          path: dist/vs_syntactic_wizardry_0.55-mod.zip
           if-no-files-found: error
       - name: Publish direct installable ZIP
-        if: false
+        if: github.event_name == 'push' && github.ref == 'refs/heads/axialcore'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create v0.0.54-axialcore --target "$GITHUB_SHA" --title "Vintage Story v0.54" --notes "Prioritize forge block interaction while sneaking." --prerelease dist/vs_syntactic_wizardry_0.54-mod.zip dist/vs_syntactic_wizardry_0.54-development.zip
+          gh release create v0.0.55-axialcore --target "$GITHUB_SHA" --title "Vintage Story v0.55" --notes "Correct vanilla Clear Quartz and Sulfur ingredient IDs." --prerelease dist/vs_syntactic_wizardry_0.55-mod.zip dist/vs_syntactic_wizardry_0.55-development.zip

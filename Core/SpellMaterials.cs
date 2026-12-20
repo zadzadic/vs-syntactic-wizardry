@@ -2,7 +2,7 @@ namespace SyntacticWizardry.Core;
 public record MaterialRequirement(string Name,string[] Codes,int Quantity);
 public static class SpellMaterials {
  private static readonly Dictionary<string,(string Name,string[] Codes)[]> Materials=new(){
-  ["target"]=new[]{("Clear quartz",new[]{"game:quartz-clear","game:quartz"})},
+  ["target"]=new[]{("Clear quartz",new[]{"game:clearquartz"})},
   ["touch"]=new[]{("Copper plate",new[]{"game:metalplate-copper"})},
   ["missile"]=new[]{("Copper arrowhead",new[]{"game:arrowhead-copper"})},
   ["chain"]=new[]{("Copper chain",new[]{"game:chain-copper","game:metalchain-copper"})},
@@ -16,7 +16,7 @@ public static class SpellMaterials {
   ["damage"]=new[]{("Obsidian",new[]{"game:stone-obsidian"})},
   ["restore"]=new[]{("Honey",new[]{"game:honeyportion"})},
   ["move"]=new[]{("Wooden axle",new[]{"game:woodenaxle","game:woodenaxle-ns","game:woodenaxle-ew","game:woodenaxle-ud"})},
-  ["light"]=new[]{("Sulfur",new[]{"game:sulfur"})},
+  ["light"]=new[]{("Sulfur",new[]{"game:ore-sulfur"})},
   ["siphon"]=new[]{("Resin",new[]{"game:resin"})},
   ["mark"]=new[]{("Lapis lazuli",new[]{"game:gem-lapislazuli","game:lapislazuli","game:ore-lapislazuli"})},
   ["teleport"]=new[]{("Temporal gear",new[]{"game:gear-temporal"})},
