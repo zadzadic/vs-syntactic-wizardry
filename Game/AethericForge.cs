@@ -1,3 +1,5 @@
+using SyntacticWizardry.Core;
+using System.Text.Json;
 using Vintagestory.API.Common;
 using Vintagestory.API.Client;
 using Vintagestory.API.Datastructures;
@@ -120,7 +122,7 @@ public sealed class BlockAethericForge : Block
         else if (Part=="left") forge.Feed(byPlayer);
         else if (Part=="right") forge.TakeOutput(byPlayer);
         else if (byPlayer is IServerPlayer player)
-            player.SendMessage(0,forge.IsActive ? "Forge active. Magic Schema processing is not yet available." : "Feed the chute with gears to activate the forge.",EnumChatType.Notification);
+            player.SendMessage(0,forge.InteractionInfo,EnumChatType.Notification);
         return true;
     }
 
@@ -128,7 +130,7 @@ public sealed class BlockAethericForge : Block
     {
         if(world.BlockAccessor.GetBlockEntity(Root(pos)) is not AethericForge forge)
             return base.GetPlacedBlockInfo(world,pos,forPlayer);
-        if (Single) return forge.InputInfo + "\n" + (forge.IsActive ? "Active" : "Inactive") + "\nRight-click with gears to insert; empty hand to retrieve.";
+        if (Single) return forge.InteractionInfo;
         return Part switch {
             "left" => forge.InputInfo + "\nRight-click with a gear to insert; empty hand to retrieve.",
             "right" => forge.OutputInfo,
@@ -140,7 +142,11 @@ public sealed class BlockAethericForge : Block
 // One controller owns all stored ingredients and the single output slot.
 public sealed class AethericForge : BlockEntity
 {
-    private ItemStack? rusty, temporal, output;
+    private ItemStack? rusty, temporal, output, schema;
+    private int ingredientIndex, ingredientPaid;
+    private MaterialRequirement[] requirements=Array.Empty<MaterialRequirement>();
+    internal string NextIngredient => ingredientIndex>=requirements.Length ? "All ingredients supplied. Fabrication is not yet available." : $"Required: {requirements[ingredientIndex].Quantity-ingredientPaid} × {requirements[ingredientIndex].Name}";
+    internal string InteractionInfo => schema!=null ? NextIngredient : IsActive ? "Insert a Magic Schema; empty hand retrieves a gear." : "Insert a rusty or temporal gear to activate.";
     private bool spiralStarted;
     public override void Initialize(ICoreAPI api)
     {
@@ -183,6 +189,33 @@ public sealed class AethericForge : BlockEntity
     {
         if(Api?.Side!=EnumAppSide.Server) return;
         var slot=player.InventoryManager.ActiveHotbarSlot;
+        void Tell(string message){if(player is IServerPlayer sp)sp.SendMessage(0,message,EnumChatType.Notification);}
+        if(schema!=null){
+            if(!slot.Empty && ingredientIndex<requirements.Length){
+                var req=requirements[ingredientIndex];
+                if(req.Codes.Contains(slot.Itemstack!.Collectible.Code.ToString(),StringComparer.Ordinal)){
+                    int count=Math.Min(slot.StackSize,req.Quantity-ingredientPaid);
+                    var taken=slot.TakeOut(count);
+                    if(taken!=null){ingredientPaid+=taken.StackSize;slot.MarkDirty();
+                        if(ingredientPaid>=req.Quantity){ingredientIndex++;ingredientPaid=0;}
+                        MarkDirty(true);
+                    }
+                }
+            }
+            Tell(NextIngredient);return;
+        }
+        if(!slot.Empty && slot.Itemstack!.Collectible.Code.ToString()=="syntacticwizardry:magicschema"){
+            if(!IsActive){Tell("Activate the forge with a gear first.");return;}
+            try{
+                var spell=WizardryMod.Engine.Decode(slot.Itemstack.Attributes.GetString("syntacticwizardryspell",""));
+                var bill=SpellMaterials.Calculate(WizardryMod.Registry,spell);
+                schema=slot.TakeOut(1);
+                if(schema==null)return;
+                requirements=bill;ingredientIndex=ingredientPaid=0;
+                slot.MarkDirty();MarkDirty(true);Tell(NextIngredient);
+            }catch(Exception e) when(e is FormatException or JsonException){Tell("Invalid Magic Schema.");}
+            return;
+        }
         if(slot.Empty)
         {
             // Recover a gear when no spell recipe exists yet; no resource loss.
@@ -241,20 +274,25 @@ public sealed class AethericForge : BlockEntity
         if(rusty!=null)tree.SetItemstack("rusty",rusty);else tree.RemoveAttribute("rusty");
         if(temporal!=null)tree.SetItemstack("temporal",temporal);else tree.RemoveAttribute("temporal");
         if(output!=null)tree.SetItemstack("output",output);else tree.RemoveAttribute("output");
+        if(schema!=null)tree.SetItemstack("schema",schema);else tree.RemoveAttribute("schema");
+        tree.SetString("requirements",JsonSerializer.Serialize(requirements));tree.SetInt("ingredientIndex",ingredientIndex);tree.SetInt("ingredientPaid",ingredientPaid);
     }
     public override void FromTreeAttributes(ITreeAttribute tree,IWorldAccessor world)
     {
         base.FromTreeAttributes(tree,world);
         rusty=tree.GetItemstack("rusty");temporal=tree.GetItemstack("temporal");output=tree.GetItemstack("output");
         rusty?.ResolveBlockOrItem(world);temporal?.ResolveBlockOrItem(world);output?.ResolveBlockOrItem(world);
+        schema=tree.GetItemstack("schema");schema?.ResolveBlockOrItem(world);
+        try{requirements=JsonSerializer.Deserialize<MaterialRequirement[]>(tree.GetString("requirements","[]"))??Array.Empty<MaterialRequirement>();}catch(JsonException){requirements=Array.Empty<MaterialRequirement>();}
+        ingredientIndex=Math.Clamp(tree.GetInt("ingredientIndex"),0,requirements.Length);ingredientPaid=ingredientIndex<requirements.Length?Math.Clamp(tree.GetInt("ingredientPaid"),0,requirements[ingredientIndex].Quantity):0;
     }
     public override void OnBlockRemoved()
     {
         if(Api?.Side==EnumAppSide.Server)
         {
-            foreach(var stack in new[]{rusty,temporal,output})
+            foreach(var stack in new[]{rusty,temporal,output,schema})
                 if(stack?.StackSize>0)Api.World.SpawnItemEntity(stack.Clone(),Pos.ToVec3d().Add(.5,.5,.5));
-            rusty=temporal=output=null;
+            rusty=temporal=output=schema=null;
         }
         base.OnBlockRemoved();
     }
