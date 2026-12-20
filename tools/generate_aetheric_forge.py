@@ -135,7 +135,7 @@ for direction,angle in {"north":0,"east":-90,"south":180,"west":90}.items():
         if part in ("active","lit"): shape["animations"]=[animation]
         save(root/"shapes/block"/(code+".json"),shape)
         b={"code":code,"class":"WizardryAethericForge","drawtype":"JSON","shape":{"base":"block/"+code},
-           "blockmaterial":"Metal","resistance":3,"maxstacksize":1,"replaceable":0,
+           "placedPriorityInteract":True,"blockmaterial":"Metal","resistance":3,"maxstacksize":1,"replaceable":0,
            "creativeinventory":{"general":["*"]} if part=="cauldron" and direction=="north" else {},
            "textures":{k:{"base":v} for k,v in textures.items()},"sideopaque":{"all":False},"sidesolid":{"all":False},
            "collisionbox":{"x1":0,"y1":0,"z1":0,"x2":1,"y2":.48 if part in ("middle","active","cauldron","lit") else 1,"z2":1},

@@ -13,6 +13,11 @@ public sealed class BlockAethericForge : Block
     // Server-side synchronous swaps and teardown must not recursively remove
     // other parts of the same machine.
     [ThreadStatic] private static int internalChange;
+    public override void OnLoaded(ICoreAPI api)
+    {
+        base.OnLoaded(api);
+        PlacedPriorityInteract=true;
+    }
     internal string Part => Code.Path.Split('-')[1];
     internal string Facing => Code.Path.Split('-')[2];
     internal bool Single => Part == "cauldron" || Part == "lit";
