@@ -24,7 +24,7 @@ public static class SpellMaterials {
   ["flight"]=new[]{("Feather",new[]{"game:feather"}),("Temporal gear",new[]{"game:gear-temporal"})},
   ["storage"]=new[]{("Temporal gear",new[]{"game:gear-temporal"}),("Linen",new[]{"game:linen-normal","game:linen"})},
   ["gravity"]=new[]{("Lead ingot",new[]{"game:ingot-lead"})},
-  ["temporaryblock"]=new[]{("Fire clay",new[]{"game:clay-fire"})},
+  ["temporary_block"]=new[]{("Fire clay",new[]{"game:clay-fire"})},
   ["alter"]=new[]{("Silver plate",new[]{"game:metalplate-silver"})},
   ["duration"]=new[]{("Beeswax",new[]{"game:beeswax"})},
   ["channel"]=new[]{("Copper rod",new[]{"game:rod-copper"})},
