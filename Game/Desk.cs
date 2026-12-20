@@ -107,6 +107,7 @@ public sealed class ScribingDesk:BlockEntity {
   if(!Ready)return false;
   var item=Api.World.GetItem(new AssetLocation("syntacticwizardry:magicschema"));if(item==null)return false;
   var stack=new ItemStack(item);stack.Attributes.SetString("syntacticwizardryspell",json);
+  MagicSchema.StoreRequirements(stack,WizardryMod.Engine.Decode(json));
   if(!p.InventoryManager.TryGiveItemstack(stack,true))return false;
   parchment!.StackSize--;if(parchment.StackSize==0)parchment=null;MarkDirty(true);return true;
  }
