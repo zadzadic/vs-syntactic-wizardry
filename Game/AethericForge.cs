@@ -144,9 +144,10 @@ public sealed class AethericForge : BlockEntity
 {
     private ItemStack? rusty, temporal, output, schema;
     private int ingredientIndex, ingredientPaid;
+    private bool activationLocked;
     private MaterialRequirement[] requirements=Array.Empty<MaterialRequirement>();
-    internal string NextIngredient => ingredientIndex>=requirements.Length ? "All ingredients supplied. Fabrication is not yet available." : $"Required: {requirements[ingredientIndex].Quantity-ingredientPaid} × {requirements[ingredientIndex].Name}";
-    internal string InteractionInfo => schema!=null ? NextIngredient : IsActive ? "Insert a Magic Schema; empty hand retrieves a gear." : "Insert a rusty or temporal gear to activate.";
+    internal string NextIngredient => ingredientIndex>=requirements.Length ? "All ingredients supplied." : $"Required: {requirements[ingredientIndex].Quantity-ingredientPaid} × {requirements[ingredientIndex].Name}";
+    internal string InteractionInfo => output!=null ? "Spell ready. Right-click with an empty hand to collect." : schema!=null ? NextIngredient : IsActive ? "Insert a Magic Schema." : "Insert a rusty or temporal gear to activate.";
     private bool spiralStarted;
     public override void Initialize(ICoreAPI api)
     {
@@ -190,11 +191,12 @@ public sealed class AethericForge : BlockEntity
         if(Api?.Side!=EnumAppSide.Server) return;
         var slot=player.InventoryManager.ActiveHotbarSlot;
         void Tell(string message){if(player is IServerPlayer sp)sp.SendMessage(0,message,EnumChatType.Notification);}
+        if(output!=null){if(slot.Empty)TakeOutput(player);else Tell(InteractionInfo);return;}
         if(schema!=null){
             if(!slot.Empty && ingredientIndex<requirements.Length){
                 var req=requirements[ingredientIndex];
                 if(req.Codes.Contains(slot.Itemstack!.Collectible.Code.ToString(),StringComparer.Ordinal)){
-                    int count=Math.Min(slot.StackSize,req.Quantity-ingredientPaid);
+                    int count=Math.Min(slot.Itemstack!.StackSize,req.Quantity-ingredientPaid);
                     var taken=slot.TakeOut(count);
                     if(taken!=null){ingredientPaid+=taken.StackSize;slot.MarkDirty();
                         if(ingredientPaid>=req.Quantity){ingredientIndex++;ingredientPaid=0;}
@@ -202,7 +204,8 @@ public sealed class AethericForge : BlockEntity
                     }
                 }
             }
-            Tell(NextIngredient);return;
+            if(ingredientIndex>=requirements.Length)FinishSpell();
+            Tell(InteractionInfo);return;
         }
         if(!slot.Empty && slot.Itemstack!.Collectible.Code.ToString()=="syntacticwizardry:magicschema"){
             if(!IsActive){Tell("Activate the forge with a gear first.");return;}
@@ -211,13 +214,14 @@ public sealed class AethericForge : BlockEntity
                 var bill=SpellMaterials.Calculate(WizardryMod.Registry,spell);
                 schema=slot.TakeOut(1);
                 if(schema==null)return;
-                requirements=bill;ingredientIndex=ingredientPaid=0;
-                slot.MarkDirty();MarkDirty(true);Tell(NextIngredient);
+                requirements=bill;ingredientIndex=ingredientPaid=0;activationLocked=true;
+                slot.MarkDirty();MarkDirty(true);if(requirements.Length==0)FinishSpell();Tell(InteractionInfo);
             }catch(Exception e) when(e is FormatException or JsonException){Tell("Invalid Magic Schema.");}
             return;
         }
         if(slot.Empty)
         {
+            if(activationLocked){Tell(InteractionInfo);return;}
             // Recover a gear when no spell recipe exists yet; no resource loss.
             if(rusty!=null) ReturnOne(ref rusty,player);
             else if(temporal!=null) ReturnOne(ref temporal,player);
@@ -230,6 +234,13 @@ public sealed class AethericForge : BlockEntity
             serverPlayer.SendMessage(0,"The forge currently accepts rusty and temporal gears.",EnumChatType.Notification);
     }
 
+    private void FinishSpell(){
+        if(schema==null || ingredientIndex<requirements.Length || output!=null)return;
+        var item=Api.World.GetItem(new AssetLocation("syntacticwizardry:writtenspell"));if(item==null)return;
+        var finished=new ItemStack(item);finished.Attributes.SetString("syntacticwizardryspell",schema.Attributes.GetString("syntacticwizardryspell",""));
+        if(!TryDepositFinishedSpell(finished))return;
+        schema=null;requirements=Array.Empty<MaterialRequirement>();ingredientIndex=ingredientPaid=0;MarkDirty(true);
+    }
     private void Insert(ref ItemStack? stored,ItemSlot source)
     {
         if(stored!=null && stored.StackSize>=Math.Min(64,stored.Collectible.MaxStackSize)) return;
@@ -265,7 +276,7 @@ public sealed class AethericForge : BlockEntity
     {
         if(Api?.Side!=EnumAppSide.Server || output==null)return;
         if(player.InventoryManager.TryGiveItemstack(output.Clone(),true))
-        {output=null;MarkDirty();}
+        {output=null;MarkDirty(true);}
     }
 
     public override void ToTreeAttributes(ITreeAttribute tree)
@@ -275,14 +286,14 @@ public sealed class AethericForge : BlockEntity
         if(temporal!=null)tree.SetItemstack("temporal",temporal);else tree.RemoveAttribute("temporal");
         if(output!=null)tree.SetItemstack("output",output);else tree.RemoveAttribute("output");
         if(schema!=null)tree.SetItemstack("schema",schema);else tree.RemoveAttribute("schema");
-        tree.SetString("requirements",JsonSerializer.Serialize(requirements));tree.SetInt("ingredientIndex",ingredientIndex);tree.SetInt("ingredientPaid",ingredientPaid);
+        tree.SetBool("activationLocked",activationLocked);tree.SetString("requirements",JsonSerializer.Serialize(requirements));tree.SetInt("ingredientIndex",ingredientIndex);tree.SetInt("ingredientPaid",ingredientPaid);
     }
     public override void FromTreeAttributes(ITreeAttribute tree,IWorldAccessor world)
     {
         base.FromTreeAttributes(tree,world);
         rusty=tree.GetItemstack("rusty");temporal=tree.GetItemstack("temporal");output=tree.GetItemstack("output");
         rusty?.ResolveBlockOrItem(world);temporal?.ResolveBlockOrItem(world);output?.ResolveBlockOrItem(world);
-        schema=tree.GetItemstack("schema");schema?.ResolveBlockOrItem(world);
+        schema=tree.GetItemstack("schema");schema?.ResolveBlockOrItem(world);activationLocked=tree.GetBool("activationLocked")||schema!=null||output!=null;
         try{requirements=JsonSerializer.Deserialize<MaterialRequirement[]>(tree.GetString("requirements","[]"))??Array.Empty<MaterialRequirement>();}catch(JsonException){requirements=Array.Empty<MaterialRequirement>();}
         ingredientIndex=Math.Clamp(tree.GetInt("ingredientIndex"),0,requirements.Length);ingredientPaid=ingredientIndex<requirements.Length?Math.Clamp(tree.GetInt("ingredientPaid"),0,requirements[ingredientIndex].Quantity):0;
     }

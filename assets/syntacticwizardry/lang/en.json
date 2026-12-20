@@ -16,5 +16,7 @@
   "block-aethericforge-*": "Aetheric Forge",
   "blockdesc-aethericforge-left-north": "Legacy three-block forge.",
   "item-magicschema": "Magic Schema",
-  "itemdesc-magicschema": "A scribed spell awaiting the Aetheric Forge."
+  "itemdesc-magicschema": "A scribed spell awaiting the Aetheric Forge.",
+  "item-writtenspell": "Written Spell",
+  "itemdesc-writtenspell": "Right-click to cast. Reusable."
 }
