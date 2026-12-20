@@ -208,11 +208,11 @@ public sealed class AethericForge : BlockEntity
     }
     private void AbsorbDropped(float dt){
         if(schema==null || output!=null || Block is not BlockAethericForge b || !b.Single)return;
-        var center=Pos.ToVec3d().Add(.5,1,.5);
+        var center=Pos.ToVec3d().Add(.5,.48,.5);
         foreach(var entity in Api.World.GetEntitiesAround(center,1f,1f,e=>e is EntityItem)){
             if(entity is not EntityItem item || !item.Alive || item.Pos.Dimension!=Pos.dimension || item.Itemstack==null)continue;
             var p=item.Pos;
-            if(p.X<Pos.X || p.X>=Pos.X+1 || p.Z<Pos.Z || p.Z>=Pos.Z+1 || p.Y<Pos.Y+.75 || p.Y>Pos.Y+1.25)continue;
+            if(p.X<Pos.X || p.X>=Pos.X+1 || p.Z<Pos.Z || p.Z>=Pos.Z+1 || p.Y<Pos.Y+.40 || p.Y>Pos.Y+.65)continue;
             int count=AcceptedCount(item.Itemstack);
             if(count<=0)continue;
             item.Itemstack.StackSize-=count;
