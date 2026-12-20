@@ -118,8 +118,8 @@ public sealed class BlockAethericForge : Block
         for(int i=0;i<(Single?1:3);i++)
             if(!world.Claims.TryAccess(byPlayer,At(root,Facing,i),EnumBlockAccessFlags.Use)) return true;
 
-        if (Single) forge.Feed(byPlayer);
-        else if (Part=="left") forge.Feed(byPlayer);
+        if (Single) forge.Interact(byPlayer);
+        else if (Part=="left") forge.Interact(byPlayer);
         else if (Part=="right") forge.TakeOutput(byPlayer);
         else if (byPlayer is IServerPlayer player)
             player.SendMessage(0,forge.InteractionInfo,EnumChatType.Notification);
@@ -132,7 +132,7 @@ public sealed class BlockAethericForge : Block
             return base.GetPlacedBlockInfo(world,pos,forPlayer);
         if (Single) return forge.InteractionInfo;
         return Part switch {
-            "left" => forge.InputInfo + "\nRight-click with a gear to insert; empty hand to retrieve.",
+            "left" => forge.InputInfo + "\nShift-right-click to insert; right-click to inspect.",
             "right" => forge.OutputInfo,
             _ => forge.IsActive ? "Active — awaiting Magic Schema" : "Inactive — feed the chute"
         };
@@ -147,12 +147,13 @@ public sealed class AethericForge : BlockEntity
     private bool activationLocked;
     private MaterialRequirement[] requirements=Array.Empty<MaterialRequirement>();
     internal string NextIngredient => ingredientIndex>=requirements.Length ? "All ingredients supplied." : $"Required: {requirements[ingredientIndex].Quantity-ingredientPaid} × {requirements[ingredientIndex].Name}";
-    internal string InteractionInfo => output!=null ? "Spell ready. Right-click with an empty hand to collect." : schema!=null ? NextIngredient : IsActive ? "Insert a Magic Schema." : "Insert a rusty or temporal gear to activate.";
+    internal string InteractionInfo => output!=null ? "Spell ready. Right-click with an empty hand to collect." : schema!=null ? NextIngredient : IsActive ? "Shift-right-click with a Magic Schema." : "Shift-right-click with a rusty or temporal gear to activate.";
     private bool spiralStarted;
     public override void Initialize(ICoreAPI api)
     {
         base.Initialize(api);
         if(api.Side==EnumAppSide.Client && Block is BlockAethericForge b && b.Single) RegisterGameTickListener(UpdateSpiral,100);
+        if(api.Side==EnumAppSide.Server)RegisterGameTickListener(AbsorbDropped,100);
     }
     private void UpdateSpiral(float dt)
     {
@@ -186,6 +187,40 @@ public sealed class AethericForge : BlockEntity
         }
     }
 
+    internal void Interact(IPlayer player){
+        if(Api?.Side!=EnumAppSide.Server)return;
+        if(player.Entity.Controls.Sneak && !player.InventoryManager.ActiveHotbarSlot.Empty){Feed(player);return;}
+        if(output!=null && player.InventoryManager.ActiveHotbarSlot.Empty){TakeOutput(player);return;}
+        if(player.Entity.Controls.Sneak && !activationLocked && schema==null && output==null){Feed(player);return;}
+        if(player is IServerPlayer sp)sp.SendMessage(0,InteractionInfo,EnumChatType.Notification);
+    }
+    private int AcceptedCount(ItemStack stack){
+        if(schema==null || output!=null || ingredientIndex>=requirements.Length)return 0;
+        var req=requirements[ingredientIndex];
+        return req.Codes.Contains(stack.Collectible.Code.ToString(),StringComparer.Ordinal)?Math.Min(stack.StackSize,req.Quantity-ingredientPaid):0;
+    }
+    private void CreditIngredient(int count){
+        if(count<=0)return;
+        ingredientPaid+=count;
+        if(ingredientPaid>=requirements[ingredientIndex].Quantity){ingredientIndex++;ingredientPaid=0;}
+        if(ingredientIndex>=requirements.Length)FinishSpell();
+        MarkDirty(true);
+    }
+    private void AbsorbDropped(float dt){
+        if(schema==null || output!=null || Block is not BlockAethericForge b || !b.Single)return;
+        var center=Pos.ToVec3d().Add(.5,1,.5);
+        foreach(var entity in Api.World.GetEntitiesAround(center,1f,1f,e=>e is EntityItem)){
+            if(entity is not EntityItem item || !item.Alive || item.Pos.Dimension!=Pos.dimension || item.Itemstack==null)continue;
+            var p=item.Pos;
+            if(p.X<Pos.X || p.X>=Pos.X+1 || p.Z<Pos.Z || p.Z>=Pos.Z+1 || p.Y<Pos.Y+.75 || p.Y>Pos.Y+1.25)continue;
+            int count=AcceptedCount(item.Itemstack);
+            if(count<=0)continue;
+            item.Itemstack.StackSize-=count;
+            if(item.Itemstack.StackSize<=0)item.Die();
+            else item.WatchedAttributes.MarkPathDirty("itemstack");
+            CreditIngredient(count);
+        }
+    }
     internal void Feed(IPlayer player)
     {
         if(Api?.Side!=EnumAppSide.Server) return;
@@ -193,16 +228,9 @@ public sealed class AethericForge : BlockEntity
         void Tell(string message){if(player is IServerPlayer sp)sp.SendMessage(0,message,EnumChatType.Notification);}
         if(output!=null){if(slot.Empty)TakeOutput(player);else Tell(InteractionInfo);return;}
         if(schema!=null){
-            if(!slot.Empty && ingredientIndex<requirements.Length){
-                var req=requirements[ingredientIndex];
-                if(req.Codes.Contains(slot.Itemstack!.Collectible.Code.ToString(),StringComparer.Ordinal)){
-                    int count=Math.Min(slot.Itemstack!.StackSize,req.Quantity-ingredientPaid);
-                    var taken=slot.TakeOut(count);
-                    if(taken!=null){ingredientPaid+=taken.StackSize;slot.MarkDirty();
-                        if(ingredientPaid>=req.Quantity){ingredientIndex++;ingredientPaid=0;}
-                        MarkDirty(true);
-                    }
-                }
+            if(!slot.Empty){
+                int count=AcceptedCount(slot.Itemstack!);
+                if(count>0){var taken=slot.TakeOut(count);if(taken!=null){slot.MarkDirty();CreditIngredient(taken.StackSize);}}
             }
             if(ingredientIndex>=requirements.Length)FinishSpell();
             Tell(InteractionInfo);return;
