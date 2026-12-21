@@ -13,6 +13,7 @@ namespace SyntacticWizardry.Game;
  [ProtoMember(3)] public string OwnerName {get;set;}="";
  [ProtoMember(4)] public int Capacity {get;set;}
  [ProtoMember(5)] public byte[] Contents {get;set;}=Array.Empty<byte>();
+ [ProtoMember(6)] public int ActiveSlot {get;set;}
 }
 [ProtoContract] public sealed class StorageClose { [ProtoMember(1)] public string Session {get;set;}=""; }
 internal sealed class DimensionalInventory:InventoryGeneric {

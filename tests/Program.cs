@@ -1,7 +1,22 @@
 using SyntacticWizardry.Core;
 using System.Numerics;
 var engine=new Engine(new Registry());var spell=Engine.Starter();void Check(bool b,string m){if(!b)throw new Exception(m);}
-Check(engine.Validate(spell)==null,"starter valid");Check(engine.Cost(spell)==2,"wand cost");Check(engine.Decode(Engine.Encode(spell)).Cells.Count==2,"round trip");var world=new Fake();var root=new ShapeResolution(Vector3.Zero,Vector3.UnitZ,Vector3.UnitY,null,new HashSet<Voxel>(),null);Check(engine.Execute(world,spell,root)==1&&world.Amount==1,"hit");world.Miss=true;Check(engine.Execute(world,spell,root)==0,"miss stops continuation");spell.Cells[1].Settings["potence"]=11;Check(engine.Validate(spell)!=null,"reject bad potency");spell.Cells[1].Settings.Clear();spell.Cells[1].Row=2;Check(engine.Validate(spell)!=null,"reject gap");var reg=new Registry();
+Check(SpellbookSelectionRules.Cycle(0,-1)==9&&SpellbookSelectionRules.Cycle(9,1)==0,"spellbook selection wraps both directions");
+Check(SpellbookSelectionRules.Cycle(4,1)==5&&SpellbookSelectionRules.Cycle(4,-1)==3&&SpellbookSelectionRules.Normalize(-100)==0&&SpellbookSelectionRules.Normalize(100)==9,"spellbook selection normalizes and moves one slot");
+var motion=new SpellbookMotion(0,false,1000).Retarget(true,1000);
+Check(motion.Frame(1000)==0&&motion.Frame(1300)==16&&motion.Frame(1600)==32,"spellbook opens smoothly in 600 ms");
+Check(motion.Frame(60000)==32,"spellbook stays open until close signal");
+var closing=motion.Retarget(false,16000);
+Check(closing.Frame(16000)==32&&closing.Frame(16300)==16&&closing.Frame(16600)==0,"spellbook closes smoothly");
+var reopen=closing.Retarget(true,16300);
+Check(reopen.Frame(16300)==closing.Frame(16300)&&reopen.Frame(16600)==32,"spellbook reverses smoothly on reopen");
+Check(SpellbookMotion.IdleDeadline(1000)==16000&&SpellbookMotion.Angle(32)==170f,"spellbook idle delay and hinge angle");
+Check(motion.Retarget(true,2000)==motion&&motion.Retarget(true,2000,true).Frame(2000)==32,"duplicate and initial sync packets");
+Check(CastingRules.CooldownMilliseconds(60000)==1000,"legacy cast cooldown capped to one second");
+Check(CastingRules.CooldownMilliseconds(500)==500&&CastingRules.CooldownMilliseconds(-1)==0,"shorter cast cooldown retained; negative clamped");
+Check(!CastingRules.Ready(1999,2000)&&CastingRules.Ready(2000,2000),"cast allowed at one-second boundary");
+Check(CastingRules.CanStart(true,true)&&!CastingRules.CanStart(false,true)&&CastingRules.CanStart(false,false),"native repeat casts only ordinary spells");
+Check(engine.Validate(spell)==null,"starter valid");Check(Math.Abs(engine.Cost(spell)-7.33f)<0.001f,"wand cost");Check(engine.Decode(Engine.Encode(spell)).Cells.Count==2,"round trip");var world=new Fake();var root=new ShapeResolution(Vector3.Zero,Vector3.UnitZ,Vector3.UnitY,null,new HashSet<Voxel>(),null);Check(engine.Execute(world,spell,root)==1&&world.Amount==1,"hit");world.Miss=true;Check(engine.Execute(world,spell,root)==0,"miss stops continuation");spell.Cells[1].Settings["potence"]=11;Check(engine.Validate(spell)!=null,"reject bad potency");spell.Cells[1].Settings.Clear();spell.Cells[1].Row=2;Check(engine.Validate(spell)!=null,"reject gap");var reg=new Registry();Check(Math.Abs(Engine.BaseComponentCost(new Cell{Id="restore"})-8.33f)<0.001f&&Math.Abs(Engine.BaseComponentCost(new Cell{Id="light",Settings=new(){{"potence",2}}})-10.66f)<0.001f&&Engine.BaseComponentCost(new Cell{Id="channel"})==3,"revised mana prices");Check(Math.Abs(Engine.BaseComponentCost(new Cell{Id="damage",Settings=new(){{"potence",10}}})-7.3f)<0.001f,"potence surcharge");
 var homingSpell=new Spell{Name="Homing",Cells=new(){new(){Row=0,Id="missile"},new(){Row=0,Column=1,Id="homing"},new(){Row=1,Id="damage"}}};
 Check(engine.Validate(homingSpell)==null&&HomingRules.Attached(homingSpell,homingSpell.Cells[0]),"homing missile validates");
 Check(reg["homing"].Cost(homingSpell.Cells[1])==1,"homing cost");
@@ -260,6 +275,34 @@ var arcMid = ElectricArcGeometry.Path(2);
 Check(arcMid.Zip(arcFirst.Zip(arcNext,(a,b)=>(a+b)*.5f),(a,b)=>Math.Abs(a-b)<.00001f).All(x=>x),"arc smooth interpolation midpoint");
 Check(arcFirst.SequenceEqual(ElectricArcGeometry.Path(ElectricArcGeometry.FrameCount)),"arc closes loop");
 Check(ElectricArcGeometry.FrameAt(0,0)==0 && ElectricArcGeometry.FrameAt(.07,0)==4,"arc animation at 15 shapes per second");
+// Saved Forge recipes keep their position and quantities when names/codes are repaired.
+var legacyMaterials=new[]{
+ new MaterialRequirement("Clay brick",new[]{"game:claybrick-burned"},3),
+ new MaterialRequirement("Linen",new[]{"game:linen-normal"},2),
+ new MaterialRequirement("Magnetite",new[]{"game:ore-magnetite"},1),
+ new MaterialRequirement("Lapis lazuli",new[]{"game:gem-lapislazuli"},4),
+ new MaterialRequirement("Obsidian",new[]{"game:stone-obsidian"},5),
+ new MaterialRequirement("Wooden axle",new[]{"game:woodenaxle-ew"},6),
+ new MaterialRequirement("Sulfur",new[]{"game:ore-sulfur"},7),
+ new MaterialRequirement("Bronze pickaxe (any alloy)",new[]{"game:pickaxe-tinbronze"},1)
+};
+var repairedMaterials=legacyMaterials.Select(SpellMaterials.Normalize).ToArray();
+Check(repairedMaterials.Select(m=>m.Quantity).SequenceEqual(legacyMaterials.Select(m=>m.Quantity)),"saved material quantities and order survive repair");
+Check(repairedMaterials[0].Codes.Contains("game:burnedbrick-red")&&repairedMaterials[0].Codes.Contains("game:burnedbrick-fire"),"fired brick variants replace invalid aliases");
+Check(repairedMaterials[1].Name=="Linen (Normal stitches)"&&repairedMaterials[1].Codes.Contains("game:linen-normal-down"),"saved linen resolves to the craftable block");
+Check(repairedMaterials[2].Name=="Nugget (Magnetite)"&&repairedMaterials[2].Codes.SequenceEqual(new[]{"game:nugget-magnetite"}),"Homing names the accepted magnetite nugget");
+Check(repairedMaterials[3].Name=="Rough lapis lazuli"&&repairedMaterials[3].Codes.SequenceEqual(new[]{"game:ore-lapislazuli"}),"lapis uses its actual game name and code");
+Check(repairedMaterials[4].Name=="Obsidian stone","obsidian uses its actual game name");
+Check(repairedMaterials[5].Codes.Contains("game:woodenaxle-we")&&!repairedMaterials[5].Codes.Contains("game:woodenaxle-ew"),"axle east-west orientation is we");
+Check(repairedMaterials[6].Name=="Powdered sulfur"&&repairedMaterials[6].Codes.SequenceEqual(new[]{"game:powder-sulfur"}),"previous sulfur repair remains supported");
+foreach(var material in repairedMaterials){var again=SpellMaterials.Normalize(material);Check(again.Name==material.Name&&again.Quantity==material.Quantity&&again.Codes.SequenceEqual(material.Codes),"material repair is idempotent");}
+var materialRegistry=new Registry();
+var combinedBill=SpellMaterials.Calculate(materialRegistry,new Spell{Cells=new(){new(){Id="damage",Settings=new(){{"potence",3}}},new(){Id="damage",Settings=new(){{"potence",2}}},new(){Id="storage",Settings=new(){{"potence",1}}}}});
+Check(combinedBill.Single(m=>m.Name=="Obsidian stone").Quantity==2&&combinedBill.Single(m=>m.Name=="Rusty gear").Quantity==6,"renaming preserves material aggregation and Potence costs");
+foreach(var definition in materialRegistry.All){
+ var bill=SpellMaterials.Calculate(materialRegistry,new Spell{Cells=new(){new(){Id=definition.Id}}});
+ foreach(var material in bill){var normalized=SpellMaterials.Normalize(material);Check(normalized.Name==material.Name&&normalized.Codes.SequenceEqual(material.Codes),"new recipes already use canonical material names and codes");}
+}
 Console.WriteLine("Core tests passed");
 class Fake:ISpellWorld {
  public int TempCalls,TempMilliseconds; public BlockOrigin? TempSource;

@@ -9,7 +9,9 @@ internal sealed class Editor:GuiDialog {
  private readonly Dictionary<string,ElementBounds> palette=new();
  private string? dragged;private int source=-1,drop=-1,startX,startY;private bool moving;
  private GuiComposer? ghost;
- public override string ToggleKeyCombinationCode=>"sw-editor";
+ public override string ToggleKeyCombinationCode=>null!;
+ public override bool UnregisterOnClose=>true;
+ internal bool IsScribing=>state.Scribe;
  public Editor(ICoreClientAPI api,State s,Action<Request> send):base(api){state=s;this.send=send;try{spell=WizardryMod.Engine.Decode(s.SpellJson);}catch{spell=new Spell{Name="Untitled"};}name=spell.Name;Build();}
  private static ElementBounds B(double x,double y,double w,double h)=>ElementBounds.Fixed(x,y,w,h);
  private static string Title(string id)=>id=="temporary_block"?"Temp. Block":id=="storage"?"Storage":char.ToUpperInvariant(id[0])+id.Substring(1);
@@ -32,7 +34,12 @@ internal sealed class Editor:GuiDialog {
    moving=true;
    // A compact preview must not use the shaded dialog background: its title-bar
    // offset and native blur region can extend beyond this small drawing surface.
-   ghost=capi.Gui.CreateCompo("sw-drag",B(0,0,145,34)).AddDialogBG(B(0,0,145,34),false).AddStaticText(Title(dragged),CairoFont.WhiteSmallText(),B(8,5,130,26)).Compose();
+   var icon=ComponentIcons.Has(dragged);
+   var size=icon?48:145;
+   ghost=capi.Gui.CreateCompo("sw-drag",B(0,0,size,48)).AddDialogBG(B(0,0,size,48),false);
+   if(icon)ComponentIcons.Add(ghost,dragged,B(5,5,38,38));
+   else ghost.AddStaticText(ComponentIcons.Name(dragged),CairoFont.WhiteSmallText(),B(8,10,130,26));
+   ghost.Compose();
   }
   int next=SlotAt(args.X,args.Y);if(moving&&next!=drop){drop=next;Build();}args.Handled=true;
  }
@@ -63,6 +70,7 @@ internal sealed class Editor:GuiDialog {
   if(rebuilding)return;rebuilding=true;
   try{
    SingleComposer?.Dispose();slots.Clear();palette.Clear();
+   var tips=new List<(string Text,ElementBounds Bounds)>();
    var font=CairoFont.WhiteSmallText();var bounds=ElementStdBounds.AutosizedMainDialog.WithAlignment(EnumDialogArea.CenterMiddle);
    var c=capi.Gui.CreateCompo("sw-editor",bounds).AddShadedDialogBG(B(0,0,1000,680)).AddDialogTitleBar("Syntactic Wizardry — Spell Creation",()=>TryClose());
    c.AddStaticText("Spell name",font,B(22,45,105,25)).AddTextInput(B(130,42,455,30),v=>name=v,null,"name");
@@ -71,11 +79,20 @@ internal sealed class Editor:GuiDialog {
    for(int i=0;i<25;i++){
     int n=i;var cell=spell.Cells.FirstOrDefault(x=>x.Row*5+x.Column==n);
     var b=B(22+(i%5)*115,162+(i/5)*65,107,55);slots[n]=b;
-    string label=(moving&&drop==n?"> ":n==selected?"* ":"")+(cell==null?"Empty":Title(cell.Id));
-    c.AddSmallButton(label,()=>Select(n),b);
+    bool icon=cell!=null&&ComponentIcons.Has(cell.Id);
+    c.AddSmallButton(icon?"":cell==null?"Empty":ComponentIcons.Name(cell.Id),()=>Select(n),b);
+    if(icon)ComponentIcons.Add(c,cell!.Id,B(b.fixedX+34,b.fixedY+8,39,39));
+    if(cell!=null)tips.Add((ComponentIcons.Name(cell.Id),B(b.fixedX,b.fixedY,b.fixedWidth,b.fixedHeight)));
+    if(n==selected||(moving&&drop==n))ComponentIcons.Highlight(c,B(b.fixedX,b.fixedY,b.fixedWidth,b.fixedHeight),moving&&drop==n);
    }
    c.AddStaticText("COMPONENTS",font,B(630,90,340,26)).AddStaticText("Drag a component onto a grid cell.",font,B(630,120,350,28));
-   int k=0;foreach(var definition in WizardryMod.Registry.All.Where(d=>Research.Rank(capi.World.Player.Entity.WatchedAttributes,d.Id)>0)){var id=definition.Id;int index=k++;var b=B(630+(index%3)*115,162+(index/3)*25,105,22);palette[id]=b;c.AddSmallButton(definition.Kind==ComponentKind.Modifier?Title(id)+" [M]":Title(id),()=>true,b);}
+   int k=0;foreach(var definition in WizardryMod.Registry.All.Where(d=>!state.Scribe||Research.Rank(capi.World.Player.Entity.WatchedAttributes,d.Id)>0)){
+    var id=definition.Id;int index=k++;var b=B(630+(index%7)*49,162+(index/7)*49,45,45);palette[id]=b;
+    bool icon=ComponentIcons.Has(id);
+    c.AddSmallButton(icon?"":Title(id),()=>true,b);
+    if(icon)ComponentIcons.Add(c,id,B(b.fixedX+5,b.fixedY+5,35,35));
+    tips.Add((ComponentIcons.Name(id)+(definition.Kind==ComponentKind.Modifier?" (Modifier)":""),B(b.fixedX,b.fixedY,b.fixedWidth,b.fixedHeight)));
+   }
    c.AddInset(B(630,393,340,2),1);
    var current=Current;
    c.AddStaticText(current==null?$"CELL {selected/5+1}, {selected%5+1} — Empty":$"CELL {selected/5+1}, {selected%5+1} — {(current.Id=="temporary_block"?"Temporary Block":Title(current.Id))}",font,B(630,405,340,28));
@@ -105,9 +122,11 @@ internal sealed class Editor:GuiDialog {
    c.AddStaticText(WizardryMod.Engine.Validate(spell)??$"Spell cost: {Research.Cost(capi.World.Player.Entity.WatchedAttributes,spell):0.##} Mana",font,B(22,595,700,30));
    c.AddStaticText($"Mana: {state.Mana:0.##}/{state.MaxMana:0.##}",font,B(760,595,215,30));
    c.AddSmallButton(state.Scribe?"Scribe Spell":"Save to wand",Save,B(22,636,160,32));c.AddSmallButton("Reset",()=>{CancelDrag();spell=new Spell{Name="Untitled"};name=spell.Name;Build();return true;},B(200,636,110,32));c.AddSmallButton("Close",()=>{TryClose();return true;},B(865,636,110,32));
+   foreach(var tip in tips)c.AddAutoSizeHoverText(tip.Text,font,250,tip.Bounds);
    SingleComposer=c.Compose();SingleComposer.GetTextInput("name").SetValue(name);
   }finally{rebuilding=false;}
  }
  private bool Save(){spell.Name=name.Trim();if(WizardryMod.Engine.Validate(spell)!=null){Build();return true;}send(new Request{Action=state.Scribe?"scribe":"save",SpellJson=Engine.Encode(spell),Revision=state.Revision});return true;}
  public void Update(State s){state=s;if(s.Message=="Written spell saved to wand."||s.Message=="Spell scribed."){TryClose();return;}Build();}
 }
+

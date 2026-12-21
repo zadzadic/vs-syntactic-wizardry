@@ -19,6 +19,6 @@ internal static class Research {
  }
  internal static bool Known(ITreeAttribute a,Node n)=>Rank(a,n.Id)>0;
  internal static bool CanBuy(ITreeAttribute a,Node n)=>Insight(a)>0&&Rank(a,n.Id)<8&&(Known(a,n)||n.Parent==""||Nodes.Any(p=>p.Id==n.Parent&&Known(a,p)));
- internal static float Cost(ITreeAttribute a,SyntacticWizardry.Core.Spell spell)=>spell.Cells.Sum(c=>(c.Id=="light"&&c.Settings.GetValueOrDefault("potence",1)==2?10f:1f)*(1f-0.1f*Math.Max(0,Rank(a,c.Id)-1)));
+ internal static float Cost(ITreeAttribute a,SyntacticWizardry.Core.Spell spell)=>spell.Cells.Sum(c=>SyntacticWizardry.Core.Engine.BaseComponentCost(c)*(1f-0.1f*Math.Max(0,Rank(a,c.Id)-1)));
  internal static bool Allowed(ITreeAttribute a,SyntacticWizardry.Core.Spell spell)=>spell.Cells.All(c=>Rank(a,c.Id)>0);
 }

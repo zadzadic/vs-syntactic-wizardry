@@ -21,7 +21,7 @@ public sealed class MagicSchema:Item {
    var materials=string.IsNullOrEmpty(saved)?SpellMaterials.Calculate(WizardryMod.Registry,spell):JsonSerializer.Deserialize<MaterialRequirement[]>(saved);
    dsc.AppendLine("Spell: "+spell.Name);
    dsc.AppendLine("Required materials:");
-   foreach(var m in materials??Array.Empty<MaterialRequirement>())dsc.AppendLine($"{m.Quantity} × {m.Name}");
+   foreach(var m in (materials??Array.Empty<MaterialRequirement>()).Select(SpellMaterials.Normalize))dsc.AppendLine($"{m.Quantity} × {m.Name}");
   }catch(Exception e) when(e is FormatException or JsonException){dsc.AppendLine("No valid spell data.");}
  }
 }
