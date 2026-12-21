@@ -32,3 +32,20 @@ p.write_bytes(bytes.fromhex("89504e470d0a1a0a")+chunk(b"IHDR",struct.pack(">IIBB
 for name,color in [("gold",(211,168,62,255)),("paper",(224,209,171,255))]:
  raw=b"".join(bytes([0])+bytes(color)*16 for _ in range(16))
  (p.parent/("spellbook-"+name+".png")).write_bytes(bytes.fromhex("89504e470d0a1a0a")+chunk(b"IHDR",struct.pack(">IIBBBBB",16,16,8,6,0,0,0))+chunk(b"IDAT",zlib.compress(raw))+chunk(b"IEND",b""))
+
+# Resolve the vanilla book shape from the installed game assets.
+candidates=sorted(p for p in root.rglob("book.json") if "shapes" in p.parts)
+assert candidates,"Native book shape not found"
+native=next((p for p in candidates if "item" in p.parts),candidates[0])
+parts=native.relative_to(root).parts
+shape_index=parts.index("shapes")
+domain=parts[shape_index-1]
+shape_code=domain+":"+("/".join(parts[shape_index+1:])[:-5])
+itempath=out/"itemtypes/spellbook.json"
+item=json.loads(itempath.read_text())
+item["shape"]={"base":shape_code}
+item.pop("textures",None)
+for key in ("fpHandTransform","tpHandTransform","groundTransform","guiTransform"):
+ item[key]={"scale":2}
+itempath.write_text(json.dumps(item,indent=2))
+print("Spellbook native shape:",shape_code)
