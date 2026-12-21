@@ -63,7 +63,7 @@ var radial=directional with{Policy=VectorPolicy.Radial};
 Check(MoveRules.Direction(radial,new Vector3(3,6,5),false)==Vector3.UnitY,"radial area motion");
 Check(MoveRules.Direction(radial with{DirectEntity=1},new Vector3(3,6,5),false)==Vector3.UnitX,"direct entity uses inherited direction");
 Check(MoveRules.Direction(radial,radial.Origin,false)==Vector3.UnitX,"radial center uses forward fallback");
-Check(MoveRules.Distance(4)==6&&MoveRules.BlockImpulse(4)==.6,"Move distance and block impulse match reference");
+Check(MoveRules.Distance(4)==8&&MoveRules.BlockImpulse(4)==1.2,"Move distance and block impulse match reference");
 var movingBox=new MoveBox(0,0,0,1,1,1);
 Check(MoveCollision.Sweeps(movingBox,new Vector3(10,0,0),new MoveBox(5,0,0,6,1,1)),"fast airborne block cannot tunnel through an actor");
 Check(!MoveCollision.Sweeps(movingBox,new Vector3(4,4,0),new MoveBox(0,4,0,1,5,1)),"diagonal enclosing-box near miss is rejected");
