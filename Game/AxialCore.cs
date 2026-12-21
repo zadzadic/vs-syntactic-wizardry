@@ -32,7 +32,9 @@ public sealed class BlockAxialCore : Block {
   if(world.GetBlock(new AssetLocation(Code.Domain,path)) is not BlockAxialCore target) {
    failureCode="notplaceable"; return false;
   }
-  return target.PlaceVariant(world,byPlayer,itemstack,blockSel,ref failureCode);
+  bool placed=target.PlaceVariant(world,byPlayer,itemstack,blockSel,ref failureCode);
+  if(placed&&byPlayer is Vintagestory.API.Server.IServerPlayer player&&world.Side==EnumAppSide.Server)world.Api.ModLoader.GetModSystem<WizardryMod>().UnlockMana(player);
+  return placed;
  }
  private bool PlaceVariant(IWorldAccessor world,IPlayer byPlayer,ItemStack itemstack,BlockSelection blockSel,ref string failureCode)
   => base.TryPlaceBlock(world,byPlayer,itemstack,blockSel,ref failureCode);
