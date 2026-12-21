@@ -330,7 +330,7 @@ public sealed class AethericForge : BlockEntity
         try{requirements=JsonSerializer.Deserialize<MaterialRequirement[]>(tree.GetString("requirements","[]"))??Array.Empty<MaterialRequirement>();}catch(JsonException){requirements=Array.Empty<MaterialRequirement>();}
         requirements=requirements.Select(req=>req.Name switch {
             "Clear quartz"=>req with { Codes=new[]{"game:clearquartz"} },
-            "Sulfur" or "Powdered sulfur"=>req with { Name="Powdered sulfur", Codes=new[]{"game:powdered-sulfur"} },
+            "Sulfur" or "Powdered sulfur"=>req with { Name="Powdered sulfur", Codes=new[]{"game:powder-sulfur"} },
             _=>req
         }).ToArray();
         ingredientIndex=Math.Clamp(tree.GetInt("ingredientIndex"),0,requirements.Length);ingredientPaid=ingredientIndex<requirements.Length?Math.Clamp(tree.GetInt("ingredientPaid"),0,requirements[ingredientIndex].Quantity):0;

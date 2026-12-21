@@ -16,7 +16,7 @@ public static class SpellMaterials {
   ["damage"]=new[]{("Obsidian",new[]{"game:stone-obsidian"})},
   ["restore"]=new[]{("Honey",new[]{"game:honeyportion"})},
   ["move"]=new[]{("Wooden axle",new[]{"game:woodenaxle","game:woodenaxle-ns","game:woodenaxle-ew","game:woodenaxle-ud"})},
-  ["light"]=new[]{("Powdered sulfur",new[]{"game:powdered-sulfur"})},
+  ["light"]=new[]{("Powdered sulfur",new[]{"game:powder-sulfur"})},
   ["siphon"]=new[]{("Resin",new[]{"game:resin"})},
   ["mark"]=new[]{("Lapis lazuli",new[]{"game:gem-lapislazuli","game:lapislazuli","game:ore-lapislazuli"})},
   ["teleport"]=new[]{("Temporal gear",new[]{"game:gear-temporal"})},
