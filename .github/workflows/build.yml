@@ -35,22 +35,22 @@ jobs:
       - name: Compile and package
         run: bash build.sh
       - name: Package development source
-        run: git archive --format=zip --output=dist/vs_syntactic_wizardry_0.61-development.zip HEAD
+        run: git archive --format=zip --output=dist/vs_syntactic_wizardry_0.62-development.zip HEAD
       - name: Upload development source
         uses: actions/upload-artifact@v4
         with:
-          name: vs_syntactic_wizardry_0.61-development
-          path: dist/vs_syntactic_wizardry_0.61-development.zip
+          name: vs_syntactic_wizardry_0.62-development
+          path: dist/vs_syntactic_wizardry_0.62-development.zip
           if-no-files-found: error
       - name: Upload installable mod
         uses: actions/upload-artifact@v4
         with:
-          name: vs_syntactic_wizardry_0.61-mod
-          path: dist/vs_syntactic_wizardry_0.61-mod.zip
+          name: vs_syntactic_wizardry_0.62-mod
+          path: dist/vs_syntactic_wizardry_0.62-mod.zip
           if-no-files-found: error
       - name: Publish direct installable ZIP
         if: github.event_name == 'push' && github.ref == 'refs/heads/axialcore'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create v0.0.61-axialcore --target "$GITHUB_SHA" --title "Vintage Story v0.61" --notes "Regenerate whole Mana per second based on maximum Mana divided by 100." --prerelease dist/vs_syntactic_wizardry_0.61-mod.zip dist/vs_syntactic_wizardry_0.61-development.zip
+          gh release create v0.0.62-axialcore --target "$GITHUB_SHA" --title "Vintage Story v0.62" --notes "Regenerate whole Mana per second based on maximum Mana divided by 100." --prerelease dist/vs_syntactic_wizardry_0.62-mod.zip dist/vs_syntactic_wizardry_0.62-development.zip

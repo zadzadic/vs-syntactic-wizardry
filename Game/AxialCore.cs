@@ -58,7 +58,7 @@ internal sealed class AxialResearchDialog : GuiDialog {
  public override bool UnregisterOnClose => true;
  private string snapshot="";
  internal AxialResearchDialog(ICoreClientAPI api):base(api){Build();}
- private string Snapshot(){var a=capi.World.Player.Entity.WatchedAttributes;return $"{Research.Level(a)}/{Research.Lore(a)}/{Research.Insight(a)}:"+string.Join(",",Research.Nodes.Where(n=>Research.Known(a,n)).Select(n=>n.Id));}
+ private string Snapshot(){var a=capi.World.Player.Entity.WatchedAttributes;return $"{Research.Level(a)}/{Research.Lore(a)}/{Research.Insight(a)}:"+string.Join(",",Research.Nodes.Select(n=>n.Id+":"+Research.Rank(a,n.Id)));}
  public override void OnRenderGUI(float dt){if(snapshot!=Snapshot())Build();base.OnRenderGUI(dt);}
  private void Build(){
   snapshot=Snapshot();var a=capi.World.Player.Entity.WatchedAttributes;
@@ -67,7 +67,7 @@ internal sealed class AxialResearchDialog : GuiDialog {
   var c=capi.Gui.CreateCompo("sw-axial-research",bounds)
    .AddShadedDialogBG(ElementBounds.Fixed(0,0,1050,650))
    .AddDialogTitleBar("Axial Core — Research",()=>TryClose())
-   .AddStaticText($"Magic Level: {Research.Level(a)}     Lore: {Research.Lore(a)} / {Research.Needed(a)}     Insight: {Research.Insight(a)}",CairoFont.WhiteSmallText(),ElementBounds.Fixed(20,45,1000,30));
+   .AddStaticText($"Magic Level: {Research.Level(a)}     Lore: {Research.Lore(a):0.##} / {Research.Needed(a)}     Insight: {Research.Insight(a)}",CairoFont.WhiteSmallText(),ElementBounds.Fixed(20,45,1000,30));
   string[] titles={"Shapes","Effects","Modifiers"};
   for(int branch=0;branch<3;branch++){
    int x=20+branch*345,y=110;
@@ -75,9 +75,9 @@ internal sealed class AxialResearchDialog : GuiDialog {
    foreach(var n in Research.Nodes.Where(n=>n.Branch==branch)){
     bool known=Research.Known(a,n),buy=Research.CanBuy(a,n);
     var parent=Research.Nodes.FirstOrDefault(p=>p.Id==n.Parent);
-    string status=known?"Learned":buy?"1 Insight":"Locked";
+    int rank=Research.Rank(a,n.Id);string status=rank==8?"Lv 8 (-70%)":known?$"Lv {rank} (-{(rank-1)*10}%)":buy?"Unlock (1 Insight)":"Locked";
     c.AddSmallButton(n.Name+" — "+status,()=>{if(buy)capi.ModLoader.GetModSystem<WizardryMod>().RequestResearch(n.Id);return true;},ElementBounds.Fixed(x,y,325,23));
-    if(parent!=null)c.AddStaticText("Requires: "+parent.Name,CairoFont.WhiteSmallText(),ElementBounds.Fixed(x+8,y+23,320,16));
+    if(parent!=null||known)c.AddStaticText(known?(rank==8?"Mastered":"Upgrade: 1 Insight"):"Requires: "+parent!.Name,CairoFont.WhiteSmallText(),ElementBounds.Fixed(x+8,y+23,320,16));
     y+=35;
    }
   }

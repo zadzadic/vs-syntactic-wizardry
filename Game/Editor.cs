@@ -10,7 +10,7 @@ internal sealed class Editor:GuiDialog {
  private string? dragged;private int source=-1,drop=-1,startX,startY;private bool moving;
  private GuiComposer? ghost;
  public override string ToggleKeyCombinationCode=>"sw-editor";
- public Editor(ICoreClientAPI api,State s,Action<Request> send):base(api){state=s;this.send=send;try{spell=WizardryMod.Engine.Decode(s.SpellJson);}catch{spell=Engine.Starter();}name=spell.Name;Build();}
+ public Editor(ICoreClientAPI api,State s,Action<Request> send):base(api){state=s;this.send=send;try{spell=WizardryMod.Engine.Decode(s.SpellJson);}catch{spell=new Spell{Name="Untitled"};}name=spell.Name;Build();}
  private static ElementBounds B(double x,double y,double w,double h)=>ElementBounds.Fixed(x,y,w,h);
  private static string Title(string id)=>id=="temporary_block"?"Temp. Block":id=="storage"?"Storage":char.ToUpperInvariant(id[0])+id.Substring(1);
  private Cell? Current=>spell.Cells.FirstOrDefault(c=>c.Row*5+c.Column==selected);
@@ -75,7 +75,7 @@ internal sealed class Editor:GuiDialog {
     c.AddSmallButton(label,()=>Select(n),b);
    }
    c.AddStaticText("COMPONENTS",font,B(630,90,340,26)).AddStaticText("Drag a component onto a grid cell.",font,B(630,120,350,28));
-   int k=0;foreach(var definition in WizardryMod.Registry.All){var id=definition.Id;int index=k++;var b=B(630+(index%3)*115,162+(index/3)*25,105,22);palette[id]=b;c.AddSmallButton(definition.Kind==ComponentKind.Modifier?Title(id)+" [M]":Title(id),()=>true,b);}
+   int k=0;foreach(var definition in WizardryMod.Registry.All.Where(d=>Research.Rank(capi.World.Player.Entity.WatchedAttributes,d.Id)>0)){var id=definition.Id;int index=k++;var b=B(630+(index%3)*115,162+(index/3)*25,105,22);palette[id]=b;c.AddSmallButton(definition.Kind==ComponentKind.Modifier?Title(id)+" [M]":Title(id),()=>true,b);}
    c.AddInset(B(630,393,340,2),1);
    var current=Current;
    c.AddStaticText(current==null?$"CELL {selected/5+1}, {selected%5+1} — Empty":$"CELL {selected/5+1}, {selected%5+1} — {(current.Id=="temporary_block"?"Temporary Block":Title(current.Id))}",font,B(630,405,340,28));
@@ -102,9 +102,9 @@ internal sealed class Editor:GuiDialog {
    if(current?.Id is "duration" or "channel")c.AddStaticText("Modifier: place right of a Shape or Effect in the same row.",font,B(630,492,340,65));
    if(current?.Id=="storage")c.AddStaticText("Dimensional Storage: "+SupportRules.StorageCapacity(WizardryMod.Registry["storage"].Value(current,"potence"))+" slots",font,B(630,492,340,50));
    c.AddSmallButton("Clear selected cell",()=>{spell.Cells.RemoveAll(x=>x.Row*5+x.Column==selected);Build();return true;},B(22,501,220,32));
-   c.AddStaticText(WizardryMod.Engine.Validate(spell)??$"Spell cost: {WizardryMod.Engine.Cost(spell):0.##} Mana",font,B(22,595,700,30));
+   c.AddStaticText(WizardryMod.Engine.Validate(spell)??$"Spell cost: {Research.Cost(capi.World.Player.Entity.WatchedAttributes,spell):0.##} Mana",font,B(22,595,700,30));
    c.AddStaticText($"Mana: {state.Mana:0.##}/{state.MaxMana:0.##}",font,B(760,595,215,30));
-   c.AddSmallButton(state.Scribe?"Scribe Spell":"Save to wand",Save,B(22,636,160,32));c.AddSmallButton("Reset",()=>{CancelDrag();spell=Engine.Starter();name=spell.Name;Build();return true;},B(200,636,110,32));c.AddSmallButton("Close",()=>{TryClose();return true;},B(865,636,110,32));
+   c.AddSmallButton(state.Scribe?"Scribe Spell":"Save to wand",Save,B(22,636,160,32));c.AddSmallButton("Reset",()=>{CancelDrag();spell=new Spell{Name="Untitled"};name=spell.Name;Build();return true;},B(200,636,110,32));c.AddSmallButton("Close",()=>{TryClose();return true;},B(865,636,110,32));
    SingleComposer=c.Compose();SingleComposer.GetTextInput("name").SetValue(name);
   }finally{rebuilding=false;}
  }
