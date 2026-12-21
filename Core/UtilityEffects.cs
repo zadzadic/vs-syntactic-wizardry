@@ -19,10 +19,10 @@ public sealed class MoveDefinition:Definition {
 }
 public sealed class LightDefinition:Definition {
  public override string Id=>"light";public override ComponentKind Kind=>ComponentKind.Effect;
- public override IReadOnlyList<Property> Properties {get;}=new[]{new Property("duration",1,60,30)};
- public override float Cost(Cell c)=>3;
+ public override IReadOnlyList<Property> Properties {get;}=new[]{new Property("duration",1,60,30),new Property("potence",1,2,1)};
+ public override float Cost(Cell c)=>Value(c,"potence")==2?10:1;
  public override bool Accepts(ISpellWorld w,long id)=>w.IsLiving(id);
- public override int Apply(ExecutionContext c)=>c.World.Light(c.Parent,DurationRules.Seconds(c,Value(c.Cell,"duration")));
+ public override int Apply(ExecutionContext c)=>c.World.Light(c.Parent,Value(c.Cell,"potence")==2?-1:DurationRules.Seconds(c,Value(c.Cell,"duration")));
 }
 public static class MoveRules {
  public static Vector3 Direction(ShapeResolution area,Vector3 target,bool pull){

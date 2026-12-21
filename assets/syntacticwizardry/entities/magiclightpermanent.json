@@ -1,0 +1,22 @@
+{
+  "code": "magiclightpermanent",
+  "class": "WizardryLight",
+  "tags": [
+    "inanimate"
+  ],
+  "hitboxSize": {
+    "x": 0.35,
+    "y": 0.35
+  },
+  "client": {
+    "renderer": null,
+    "behaviors": [
+      {
+        "code": "interpolateposition"
+      }
+    ]
+  },
+  "server": {
+    "behaviors": []
+  }
+}

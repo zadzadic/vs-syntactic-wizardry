@@ -10,7 +10,8 @@ public sealed class EntityMagicLight:Entity,IPointLight {
  private readonly Vec3d lightPos=new();
  Vec3f IPointLight.Color {get;}=new(10,9,7);
  Vec3d IPointLight.Pos=>lightPos;
- public override bool IsInteractable=>false;
+ public override bool IsInteractable=>WatchedAttributes.GetBool("swPermanent");
+ public override bool ReceiveDamage(DamageSource damageSource,float damage){if(WatchedAttributes.GetBool("swPermanent")&&damage>0&&Api.Side==EnumAppSide.Server){Die(EnumDespawnReason.Removed);return true;}return false;}
  public override bool ApplyGravity=>false;
  public override void Initialize(EntityProperties properties,ICoreAPI api,long chunkIndex){
   base.Initialize(properties,api,chunkIndex);lightPos.Set(Pos.X,Pos.Y,Pos.Z);
@@ -25,7 +26,7 @@ public sealed class EntityMagicLight:Entity,IPointLight {
    else if(Api.Side==EnumAppSide.Server){Die(EnumDespawnReason.Removed);return;}
   }
   lightPos.Set(Pos.X,Pos.Y,Pos.Z);
-  if(Api.Side==EnumAppSide.Server){float remaining=Attributes.GetFloat("swRemaining",30)-dt;Attributes.SetFloat("swRemaining",remaining);if(remaining<=0)Die(EnumDespawnReason.Removed);}
+  if(Api.Side==EnumAppSide.Server&&!WatchedAttributes.GetBool("swPermanent")){float remaining=Attributes.GetFloat("swRemaining",30)-dt;Attributes.SetFloat("swRemaining",remaining);if(remaining<=0)Die(EnumDespawnReason.Removed);}
  }
  public override void OnEntityDespawn(EntityDespawnData reason){if(Api is ICoreClientAPI client)client.Render.RemovePointLight(this);base.OnEntityDespawn(reason);}
 }

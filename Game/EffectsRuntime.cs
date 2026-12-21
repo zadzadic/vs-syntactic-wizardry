@@ -102,10 +102,11 @@ public sealed class EffectsRuntime:ModSystem {
    foreach(var v in candidates){var p=new BlockPos(v.X,v.Y,v.Z,owner.Entity.Pos.Dimension);if(!server.World.BlockAccessor.IsValidPos(p)||server.World.BlockAccessor.GetChunkAtBlockPos(p)==null)continue;var b=server.World.BlockAccessor.GetBlock(p);if(b.Id!=0&&!b.IsLiquid()&&b.Replaceable<6000)continue;point=new(v.X+.5,v.Y+.5,v.Z+.5);break;}
   }
   if(point==null)return 0;
+  bool permanent=seconds<0;if(permanent)follow=0;
   // Recasting renews a nearby matching light instead of accumulating invisible emitters.
-  foreach(var e in server.World.GetEntitiesAround(point,1,1))if(e is EntityMagicLight&&e.Pos.Dimension==owner.Entity.Pos.Dimension&&e.WatchedAttributes.GetLong("swTarget")==follow){e.Attributes.SetFloat("swRemaining",seconds);return 1;}
-  var light=(EntityMagicLight)server.World.ClassRegistry.CreateEntity(server.World.GetEntityType(new AssetLocation("syntacticwizardry:magiclight")));
-  light.Pos.SetPos(point);light.Pos.Dimension=owner.Entity.Pos.Dimension;light.WatchedAttributes.SetLong("swTarget",follow);light.Attributes.SetFloat("swRemaining",seconds);server.World.SpawnEntity(light);return 1;
+  foreach(var e in server.World.GetEntitiesAround(point,1,1))if(e is EntityMagicLight&&e.Pos.Dimension==owner.Entity.Pos.Dimension&&e.WatchedAttributes.GetLong("swTarget")==follow&&e.WatchedAttributes.GetBool("swPermanent")==permanent){e.Attributes.SetFloat("swRemaining",seconds);return 1;}
+  var light=(EntityMagicLight)server.World.ClassRegistry.CreateEntity(server.World.GetEntityType(new AssetLocation(permanent?"syntacticwizardry:magiclightpermanent":"syntacticwizardry:magiclight")));
+  light.Pos.SetPos(point);light.Pos.Dimension=owner.Entity.Pos.Dimension;light.WatchedAttributes.SetLong("swTarget",follow);light.WatchedAttributes.SetBool("swPermanent",permanent);light.Attributes.SetFloat("swRemaining",seconds);server.World.SpawnEntity(light);return 1;
  }
  public override void Dispose(){if(server!=null){server.Event.PlayerDisconnect-=DisconnectDuration;durations.Clear();server.Event.UnregisterGameTickListener(serverTick);server.Event.SaveGameLoaded-=TravelMagic.Load;server.Event.GameWorldSave-=TravelMagic.Save;TravelMagic.Dispose();}if(client!=null)client.Event.UnregisterGameTickListener(clientTick);travel.Clear();base.Dispose();}
 }
