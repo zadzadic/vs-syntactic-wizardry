@@ -272,11 +272,16 @@ public sealed class AethericForge : BlockEntity
         var item=Api.World.GetItem(new AssetLocation("syntacticwizardry:writtenspell"));if(item==null)return;
         var finished=new ItemStack(item);finished.Attributes.SetString("syntacticwizardryspell",schema.Attributes.GetString("syntacticwizardryspell",""));
         if(!TryDepositFinishedSpell(finished))return;
-        schema=null;requirements=Array.Empty<MaterialRequirement>();ingredientIndex=ingredientPaid=0;MarkDirty(true);
+        schema=null;requirements=Array.Empty<MaterialRequirement>();ingredientIndex=ingredientPaid=0;
+        // Consume one activation gear only after the output has been deposited.
+        if(rusty?.StackSize>0)rusty.StackSize--;else if(temporal?.StackSize>0)temporal.StackSize--;
+        // Return surplus gears from older saves without keeping the forge lit.
+        foreach(var surplus in new[]{rusty,temporal})if(surplus?.StackSize>0)Api.World.SpawnItemEntity(surplus.Clone(),Pos.ToVec3d().Add(.5,1,.5));
+        rusty=temporal=null;activationLocked=false;StateChanged();MarkDirty(true);
     }
     private void Insert(ref ItemStack? stored,ItemSlot source)
     {
-        if(stored!=null && stored.StackSize>=Math.Min(64,stored.Collectible.MaxStackSize)) return;
+        if(IsActive) return;
         ItemStack one=source.TakeOut(1);
         if(one==null || one.StackSize!=1) return;
         if(stored==null)stored=one;
@@ -309,7 +314,7 @@ public sealed class AethericForge : BlockEntity
     {
         if(Api?.Side!=EnumAppSide.Server || output==null)return;
         if(player.InventoryManager.TryGiveItemstack(output.Clone(),true))
-        {output=null;MarkDirty(true);}
+        {output=null;activationLocked=false;MarkDirty(true);}
     }
 
     public override void ToTreeAttributes(ITreeAttribute tree)
