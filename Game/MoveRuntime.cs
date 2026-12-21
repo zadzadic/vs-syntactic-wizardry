@@ -113,6 +113,17 @@ internal sealed class MoveRuntime(ICoreServerAPI api,System.Func<string,BlockPos
      float step=MathF.CopySign(Math.Min(.25f,Math.Abs(amount-moved)),amount-moved);
      Vector3 delta=axis==0?new(step,0,0):axis==1?new(0,step,0):new(0,0,step);
      Vector3 start=before+actual;bool hasActive=false;
+     // Floor contact clips downward movement for the group without freezing its horizontal axes.
+     if(axis==1&&step<0){
+      var active=g.Members.Where(m=>m.Fixed==null).ToArray();
+      if(active.Length==0)break;
+      if(active.Any(m=>!CanOccupy(g,m,start+delta))){
+       float lo=0,hi=1;
+       for(int j=0;j<12;j++){float mid=(lo+hi)*.5f;if(active.All(m=>CanOccupy(g,m,start+delta*mid)))lo=mid;else hi=mid;}
+       var clipped=delta*lo;Contacts(g,start,clipped);actual+=clipped;moved+=step*lo;
+       break;
+      }
+     }
      foreach(var m in g.Members.Where(m=>m.Fixed==null).ToArray()){
       hasActive=true;
       if(CanOccupy(g,m,start+delta))continue;
