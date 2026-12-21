@@ -49,3 +49,46 @@ for key in ("fpHandTransform","tpHandTransform","groundTransform","guiTransform"
  item[key]={"scale":2}
 itempath.write_text(json.dumps(item,indent=2))
 print("Spellbook native shape:",shape_code)
+
+# Preserve native geometry and texture references; articulate the upper cover.
+def load_asset(path):
+ text=path.read_text(encoding="utf-8-sig")
+ text=re.sub(r'/\*.*?\*/|//[^\n]*','',text,flags=re.S)
+ text=re.sub(r'([{,]\s*)([A-Za-z_][\w-]*)(\s*:)',r'\1"\2"\3',text)
+ text=re.sub(r',\s*([}\]])',r'\1',text)
+ return json.loads(text)
+shape=load_asset(native)
+print("Native book elements:",[(e.get("name"),e.get("from"),e.get("to")) for e in shape["elements"]])
+for k,v in shape.get("textures",{}).items():
+ if isinstance(v,str) and ":" not in v: shape["textures"][k]=domain+":"+v
+elements=shape["elements"]
+covers=[e for e in elements if any(w in e.get("name","").lower() for w in ("cover","lid","front","top")) and "from" in e and "to" in e]
+if not covers: covers=[e for e in elements if "from" in e and "to" in e]
+assert covers,"No articulated book geometry found"
+# Choose the uppermost cover, with the thinnest dimension as the cover normal.
+cover=min(covers,key=lambda e:min(e["to"][i]-e["from"][i] for i in range(3)))
+normal=min(range(3),key=lambda i:cover["to"][i]-cover["from"][i])
+parallel=[i for i in range(3) if i!=normal]
+axis=max(parallel,key=lambda i:cover["to"][i]-cover["from"][i])
+hinge=next(i for i in parallel if i!=axis)
+cover=max(covers,key=lambda e:(e["from"][normal]+e["to"][normal])/2)
+origin=[(cover["from"][i]+cover["to"][i])/2 for i in range(3)]
+origin[hinge]=cover["from"][hinge]
+cover["rotationOrigin"]=origin
+name=cover["name"]
+rotation="rotation"+"XYZ"[axis]
+# Select rotation sign so the cover swings away from the page block.
+sign=1 if (axis+1)%3==hinge else -1
+shape["animations"]=[]
+for code in ("open","close"):
+ frames=[]
+ for frame in range(16):
+  t=frame/15
+  if code=="close":t=1-t
+  t=t*t*(3-2*t)
+  frames.append({"frame":frame,"elements":{name:{rotation:sign*170*t}}})
+ shape["animations"].append({"name":code,"code":code,"quantityframes":16,"onActivityStopped":"Stop","onAnimationEnd":"Hold","keyframes":frames})
+(out/"shapes/item/spellbook.json").write_text(json.dumps(shape,indent=2))
+item["shape"]={"base":"syntacticwizardry:item/spellbook"}
+itempath.write_text(json.dumps(item,indent=2))
+print("Animated native cover:",name,origin,rotation)
