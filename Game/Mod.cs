@@ -70,19 +70,57 @@ public sealed class WizardryMod:ModSystem {
  private readonly Dictionary<string,BlockPos> researchCore=new();
  internal void OpenResearch(IServerPlayer p,BlockPos pos)=>researchCore[p.PlayerUID]=pos.Copy();
  private void ResearchReply(IServerPlayer p,string message)=>snet.SendPacket(new State{Research=true,Message=message},p);
+ // Research does not use a block entity's state. Validate the placed block
+ // itself, in the player's dimension, including its two-block-high volume.
+ private static double ResearchDistanceSquared(IServerPlayer p,BlockPos pos){
+  var e=p.Entity.Pos;
+  double dx=e.X-Math.Clamp(e.X,(double)pos.X,pos.X+1.0);
+  double dy=e.Y-Math.Clamp(e.Y,(double)pos.Y,pos.Y+2.0);
+  double dz=e.Z-Math.Clamp(e.Z,(double)pos.Z,pos.Z+1.0);
+  return dx*dx+dy*dy+dz*dz;
+ }
+ private BlockPos? FindResearchCore(IServerPlayer p,Request request){
+  var e=p.Entity.Pos;
+  var access=server.World.BlockAccessor;
+  bool Valid(BlockPos pos)=>pos.dimension==e.Dimension&&ResearchDistanceSquared(p,pos)<25
+    &&access.IsValidPos(pos)&&access.GetChunkAtBlockPos(pos)!=null&&access.GetBlock(pos) is BlockAxialCore;
+  // Prefer the position captured by the server, not a client-supplied position.
+  // A selection on the upper half can point one block above the actual base.
+  BlockPos? Resolve(BlockPos? pos){
+   if(pos==null||pos.dimension!=e.Dimension||ResearchDistanceSquared(p,pos)>=25)return null;
+   if(Valid(pos))return pos;
+   var below=pos.DownCopy();
+   return Valid(below)?below:null;
+  }
+  if(researchCore.TryGetValue(p.PlayerUID,out var opened)){
+   var recorded=Resolve(opened);
+   if(recorded!=null)return recorded;
+  }
+  var coords=request.ResearchPosition;
+  if(coords!=null&&coords.Length==4&&coords[3]==e.Dimension){
+   var selected=Resolve(new BlockPos(coords[0],coords[1],coords[2],coords[3]));
+   if(selected!=null)return selected;
+  }
+  // Recover from stale or missing selection coordinates using only loaded
+  // nearby blocks. The closest real Core must still pass the claim check.
+  int x=(int)Math.Floor(e.X),y=(int)Math.Floor(e.Y),z=(int)Math.Floor(e.Z);
+  BlockPos? nearest=null;
+  double distance=25;
+  for(int dx=-5;dx<=5;dx++)for(int dy=-6;dy<=5;dy++)for(int dz=-5;dz<=5;dz++){
+   var candidate=new BlockPos(x+dx,y+dy,z+dz,e.Dimension);
+   double d=ResearchDistanceSquared(p,candidate);
+   if(d>=distance||!Valid(candidate))continue;
+   nearest=candidate;distance=d;
+  }
+  return nearest;
+ }
  private void BuyResearch(IServerPlayer p,Request request){
   var a=p.Entity.WatchedAttributes;
   string id=request.SpellJson;
   if(!a.GetBool(UnlockKey)){ResearchReply(p,"Place an Axial Core to unlock Mana first.");return;}
-  BlockPos? pos=null;
-  var coords=request.ResearchPosition;
-  // Validate the actual Core even if the client's interaction event did not
-  // register a research session on the server. Never trust the supplied coordinates.
-  if(coords!=null&&coords.Length==4&&coords[3]==p.Entity.Pos.Dimension)pos=new BlockPos(coords[0],coords[1],coords[2],coords[3]);
-  else if(coords==null||coords.Length==0)researchCore.TryGetValue(p.PlayerUID,out pos);
-  if(pos==null||p.Entity.Pos.Dimension!=pos.dimension||p.Entity.Pos.XYZ.DistanceTo(pos.ToVec3d())>=5||
-    !server.World.BlockAccessor.IsValidPos(pos)||server.World.BlockAccessor.GetBlockEntity(pos) is not AxialCore){
-   ResearchReply(p,"Axial Core unavailable. Move closer and reopen the interface.");return;
+  BlockPos? pos=FindResearchCore(p,request);
+  if(pos==null){
+   ResearchReply(p,"No Axial Core found within 5 metres. Move closer and reopen the interface.");return;
   }
   if(!server.World.Claims.TryAccess(p,pos,EnumBlockAccessFlags.Use)){ResearchReply(p,"You do not have permission to use this Axial Core.");return;}
   var n=Research.Nodes.FirstOrDefault(x=>x.Id==id);
