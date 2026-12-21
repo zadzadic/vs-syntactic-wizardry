@@ -116,7 +116,7 @@ public sealed class Engine(Registry registry) {
   }
   return Math.Max(1,lifetime);
  }
- public float Cost(Spell spell,float multiplier=1)=>spell.Cells.Sum(c=>registry[c.Id].Cost(c))*multiplier;
+ public float Cost(Spell spell,float multiplier=1)=>spell.Cells.Count*multiplier;
  public static string Encode(Spell s)=>JsonSerializer.Serialize(s);
  public Spell Decode(string json){if(string.IsNullOrEmpty(json)||json.Length>MaxJson)throw new FormatException("Spell data too large or empty.");var s=JsonSerializer.Deserialize<Spell>(json,new JsonSerializerOptions{MaxDepth=12});var error=Validate(s);if(error!=null)throw new FormatException(error);return s!;}
  public int Execute(ISpellWorld world,Spell spell,ShapeResolution root,Action<ShapeResolution>? observeArea=null,bool applyEffects=true,int startRow=0,int inheritedDuration=0){var error=Validate(spell);if(error!=null)throw new ArgumentException(error);int hits=0;
