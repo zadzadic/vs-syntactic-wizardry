@@ -15,7 +15,7 @@ public sealed class EntityMagicLight:Entity,IPointLight {
  public override bool ApplyGravity=>false;
  public override void Initialize(EntityProperties properties,ICoreAPI api,long chunkIndex){
   base.Initialize(properties,api,chunkIndex);lightPos.Set(Pos.X,Pos.Y,Pos.Z);
-  if(api is ICoreClientAPI client)client.Render.AddPointLight(this);
+  if(api is ICoreClientAPI client){client.Render.AddPointLight(this);if(Code.Path=="magiclightpermanent")client.ModLoader.GetModSystem<MagicLightVisualSystem>().Track(this);}
  }
  public override void OnGameTick(float dt){
   base.OnGameTick(dt);
@@ -28,5 +28,5 @@ public sealed class EntityMagicLight:Entity,IPointLight {
   lightPos.Set(Pos.X,Pos.Y,Pos.Z);
   if(Api.Side==EnumAppSide.Server&&!WatchedAttributes.GetBool("swPermanent")){float remaining=Attributes.GetFloat("swRemaining",30)-dt;Attributes.SetFloat("swRemaining",remaining);if(remaining<=0)Die(EnumDespawnReason.Removed);}
  }
- public override void OnEntityDespawn(EntityDespawnData reason){if(Api is ICoreClientAPI client)client.Render.RemovePointLight(this);base.OnEntityDespawn(reason);}
+ public override void OnEntityDespawn(EntityDespawnData reason){if(Api is ICoreClientAPI client){client.Render.RemovePointLight(this);client.ModLoader.GetModSystem<MagicLightVisualSystem>().Untrack(this);}base.OnEntityDespawn(reason);}
 }
