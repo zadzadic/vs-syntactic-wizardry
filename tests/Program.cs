@@ -1,6 +1,15 @@
 using SyntacticWizardry.Core;
 using System.Numerics;
 var engine=new Engine(new Registry());var spell=Engine.Starter();void Check(bool b,string m){if(!b)throw new Exception(m);}
+var motion=new SpellbookMotion(0,false,1000).Retarget(true,1000);
+Check(motion.Frame(1000)==0&&motion.Frame(1300)==16&&motion.Frame(1600)==32,"spellbook opens smoothly in 600 ms");
+Check(motion.Frame(60000)==32,"spellbook stays open until close signal");
+var closing=motion.Retarget(false,16000);
+Check(closing.Frame(16000)==32&&closing.Frame(16300)==16&&closing.Frame(16600)==0,"spellbook closes smoothly");
+var reopen=closing.Retarget(true,16300);
+Check(reopen.Frame(16300)==closing.Frame(16300)&&reopen.Frame(16600)==32,"spellbook reverses smoothly on reopen");
+Check(SpellbookMotion.IdleDeadline(1000)==16000&&SpellbookMotion.Angle(32)==170f,"spellbook idle delay and hinge angle");
+Check(motion.Retarget(true,2000)==motion&&motion.Retarget(true,2000,true).Frame(2000)==32,"duplicate and initial sync packets");
 Check(CastingRules.CooldownMilliseconds(60000)==1000,"legacy cast cooldown capped to one second");
 Check(CastingRules.CooldownMilliseconds(500)==500&&CastingRules.CooldownMilliseconds(-1)==0,"shorter cast cooldown retained; negative clamped");
 Check(!CastingRules.Ready(1999,2000)&&CastingRules.Ready(2000,2000),"cast allowed at one-second boundary");

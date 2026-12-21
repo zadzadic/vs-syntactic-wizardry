@@ -26,6 +26,7 @@ assert lore["shapeByType"]["lore-book-*"] == native["shape"]
 shape = load_asset(root / "survival/shapes" / (native["shape"]["base"] + ".json"))
 shape["textures"]["cover"] = "game:" + shape["textures"]["cover"]
 shape["textures"]["gold"] = "syntacticwizardry:item/spellbook-gold"
+shape["textures"]["paper"] = "syntacticwizardry:item/spellbook-paper"
 
 # Add narrow raised metal edging to the outer faces of both existing covers.
 # Child coordinates are relative to the parent cover's 'from', so the trim
@@ -49,16 +50,20 @@ trim(covers["cover front"], True)
 trim(covers["cover back"], False)
 # Articulate the real front cover about the native spine, not the empty root.
 front = covers["cover front"]
+# Vanilla hides both broad faces of the page block behind the covers.
+# Give the newly exposed face a paper surface and line the inside cover.
+covers["pages"]["faces"]["west"] = {"texture":"#paper","uv":[0,0,16,16]}
+front["faces"]["east"] = {"texture":"#paper","uv":[0,0,16,16]}
 front["rotationOrigin"] = [sum((front["from"][0],front["to"][0]))/2, front["from"][1], front["to"][2]]
 shape["animations"] = []
 for code in ("open", "close"):
     frames = []
-    for frame in range(16):
-        t = frame/15
+    for frame in range(33):
+        t = frame/32
         if code == "close": t = 1-t
         t = t*t*(3-2*t)
         frames.append({"frame":frame,"elements":{"cover front":{"rotationY":170*t}}})
-    shape["animations"].append({"name":code,"code":code,"quantityframes":16,
+    shape["animations"].append({"name":code,"code":code,"quantityframes":33,
         "onActivityStopped":"Stop","onAnimationEnd":"Hold","keyframes":frames})
 write_asset(out / "shapes/item/spellbook.json", shape)
 
@@ -68,7 +73,9 @@ itempath = out / "itemtypes/spellbook.json"
 item = {"code":"spellbook","class":"WizardrySpellbook","maxstacksize":1,
         "creativeinventory":{"general":["*"]},
         "shape":{"base":"syntacticwizardry:item/spellbook"},
-        "textures":{"cover":{"base":"game:item/lore/normal-purple"}}}
+        "textures":{"cover":{"base":"game:item/lore/normal-purple"},
+                    "gold":{"base":"syntacticwizardry:item/spellbook-gold"},
+                    "paper":{"base":"syntacticwizardry:item/spellbook-paper"}}}
 for key in ("guiTransform", "tpHandTransform", "groundTransform"):
     item[key] = copy.deepcopy(native[key])
 # The 1.22.7 EntityShapeRenderer.RenderItem uses (after the hand pose):
