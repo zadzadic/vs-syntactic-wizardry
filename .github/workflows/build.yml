@@ -35,29 +35,30 @@ jobs:
       - name: Compile and package
         run: bash build.sh
       - name: Package development source
-        run: git archive --format=zip --output=dist/vs_syntactic_wizardry_0.75-development.zip HEAD
+        run: git archive --format=zip --output=dist/vs_syntactic_wizardry_0.76-development.zip HEAD
       - name: Upload development source
         uses: actions/upload-artifact@v4
         with:
-          name: vs_syntactic_wizardry_0.75-development
-          path: dist/vs_syntactic_wizardry_0.75-development.zip
+          name: vs_syntactic_wizardry_0.76-development
+          path: dist/vs_syntactic_wizardry_0.76-development.zip
           if-no-files-found: error
       - name: Upload installable mod
         uses: actions/upload-artifact@v4
         with:
-          name: vs_syntactic_wizardry_0.75-mod
-          path: dist/vs_syntactic_wizardry_0.75-mod.zip
+          name: vs_syntactic_wizardry_0.76-mod
+          path: dist/vs_syntactic_wizardry_0.76-mod.zip
           if-no-files-found: error
       - name: Publish direct installable ZIP
         if: github.event_name == 'push' && github.ref == 'refs/heads/axialcore'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          tag="v0.0.75-axialcore"
+          tag="v0.0.76-axialcore"
           if gh release view "$tag" >/dev/null 2>&1; then
             git push origin "$GITHUB_SHA:refs/tags/$tag" --force
-            gh release upload "$tag" --clobber dist/vs_syntactic_wizardry_0.75-mod.zip dist/vs_syntactic_wizardry_0.75-development.zip
-            gh release edit "$tag" --notes "Set Move distance and double speed."
+            gh release upload "$tag" --clobber dist/vs_syntactic_wizardry_0.76-mod.zip dist/vs_syntactic_wizardry_0.76-development.zip
+            gh release edit "$tag" --notes "Add spell component icons and hover names to spell creation and research."
           else
-            gh release create "$tag" --target "$GITHUB_SHA" --title "Vintage Story v0.75" --notes "Set Move distance and double speed." --prerelease dist/vs_syntactic_wizardry_0.75-mod.zip dist/vs_syntactic_wizardry_0.75-development.zip
+            gh release create "$tag" --target "$GITHUB_SHA" --title "Vintage Story v0.76" --notes "Add spell component icons and hover names to spell creation and research." --prerelease dist/vs_syntactic_wizardry_0.76-mod.zip dist/vs_syntactic_wizardry_0.76-development.zip
           fi
+
