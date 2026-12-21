@@ -19,5 +19,6 @@
   "itemdesc-magicschema": "A scribed spell awaiting the Aetheric Forge.",
   "item-writtenspell": "Written Spell",
   "itemdesc-writtenspell": "Right-click to cast. Reusable.",
-  "item-spellbook": "Spellbook"
+  "item-spellbook": "Spellbook",
+  "item-spellbook-colored-*": "Spellbook"
 }

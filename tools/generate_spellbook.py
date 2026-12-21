@@ -1,22 +1,102 @@
-import pathlib,re,json,os,struct,zlib
-root=pathlib.Path(os.environ["VINTAGE_STORY"])/"assets"
-out=pathlib.Path("assets/syntacticwizardry")
-books=set()
-for p in root.rglob("*.json"):
- if "itemtypes" not in p.parts: continue
- s=p.read_text(encoding="utf-8-sig")
- if not re.search(r'["\']?class["\']?\s*:\s*["\'](?:ItemBook|ItemRandomLore)["\']',s): continue
- m=re.search(r'["\']?code["\']?\s*:\s*["\']([^"\']+)["\']',s)
- if m:
-  code=m.group(1)
-  if re.search(r'["\']?variantgroups["\']?\s*:',s,re.I): code+="*"
-  books.add(code)
-assert books,"No native book definitions found"
-print("Native book codes:",sorted(books))
-recipes=[]
-for code in sorted(books):
- recipes.append({"ingredientPattern":"BKG","width":3,"height":1,"shapeless":True,"ingredients":{"B":{"type":"item","code":"game:"+code},"K":{"type":"item","code":"game:knife-*","isTool":True,"toolDurabilityCost":1},"G":{"type":"item","code":"game:nugget-gold"}},"output":{"type":"item","code":"syntacticwizardry:spellbook","quantity":1}})
-(out/"recipes/grid/spellbook.json").write_text(json.dumps(recipes,indent=2))
+import pathlib, re, json, os, struct, zlib, copy
+
+root = pathlib.Path(os.environ["VINTAGE_STORY"]) / "assets"
+out = pathlib.Path("assets/syntacticwizardry")
+
+def load_asset(path):
+    text = path.read_text(encoding="utf-8-sig")
+    text = re.sub(r'/\*.*?\*/|//[^\n]*', '', text, flags=re.S)
+    text = re.sub(r'([{,]\s*)([A-Za-z_][\w-]*)(\s*:)', r'\1"\2"\3', text)
+    text = re.sub(r"'([^'\n]*)'", lambda m: json.dumps(m.group(1)), text)
+    text = re.sub(r',\s*([}\]])', r'\1', text)
+    return json.loads(text)
+
+def write_asset(path, data):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(data, indent=2) + "\n")
+
+# Use the precise shape specified by the game's actual book item.
+native = load_asset(root / "survival/itemtypes/lore/book.json")
+lore = load_asset(root / "survival/itemtypes/lore/lore.json")
+assert native["class"] == "ItemBook" and native["code"] == "book"
+colors = next(v["states"] for v in native["variantgroups"] if v["code"] == "color")
+lore_colors = next(v["states"] for v in lore["variantgroups"] if v["code"] == "color")
+assert set(lore_colors) <= set(colors)
+assert lore["shapeByType"]["lore-book-*"] == native["shape"]
+shape = load_asset(root / "survival/shapes" / (native["shape"]["base"] + ".json"))
+shape["textures"]["cover"] = "game:" + shape["textures"]["cover"]
+shape["textures"]["gold"] = "syntacticwizardry:item/spellbook-gold"
+
+# Add narrow raised metal edging to the outer faces of both existing covers.
+# Child coordinates are relative to the parent cover's 'from', so the trim
+# remains attached to it during an opening animation.
+covers = {e["name"]: e for e in shape["elements"][0]["children"]}
+def trim(cover, front):
+    w, h, d = [b-a for a,b in zip(cover["from"], cover["to"])]
+    x0, x1 = (-0.045, 0.0) if front else (w, w+0.045)
+    inset, width = 0.12, 0.14
+    def bar(name, y0, y1, z0, z1):
+        return {"name": cover["name"] + " gold " + name,
+                "from":[x0,y0,z0], "to":[x1,y1,z1],
+                "faces":{f:{"texture":"#gold","uv":[0,0,1,1]} for f in ("north","east","south","west","up","down")}}
+    cover["children"] = [
+        bar("top", h-inset-width, h-inset, inset, d-inset),
+        bar("bottom", inset, inset+width, inset, d-inset),
+        bar("foredge", inset+width, h-inset-width, inset, inset+width),
+        bar("spine edge", inset+width, h-inset-width, d-inset-width, d-inset)
+    ]
+trim(covers["cover front"], True)
+trim(covers["cover back"], False)
+# Articulate the real front cover about the native spine, not the empty root.
+front = covers["cover front"]
+front["rotationOrigin"] = [sum((front["from"][0],front["to"][0]))/2, front["from"][1], front["to"][2]]
+shape["animations"] = []
+for code in ("open", "close"):
+    frames = []
+    for frame in range(16):
+        t = frame/15
+        if code == "close": t = 1-t
+        t = t*t*(3-2*t)
+        frames.append({"frame":frame,"elements":{"cover front":{"rotationY":170*t}}})
+    shape["animations"].append({"name":code,"code":code,"quantityframes":16,
+        "onActivityStopped":"Stop","onAnimationEnd":"Hold","keyframes":frames})
+write_asset(out / "shapes/item/spellbook.json", shape)
+
+# Keep the original item code for existing worlds and existing inventories.
+# New books have one variant per real vanilla colour, with exact recipes.
+itempath = out / "itemtypes/spellbook.json"
+item = {"code":"spellbook","class":"WizardrySpellbook","maxstacksize":1,
+        "creativeinventory":{"general":["*"]},
+        "shape":{"base":"syntacticwizardry:item/spellbook"},
+        "textures":{"cover":{"base":"game:item/lore/normal-purple"}}}
+for key in ("guiTransform", "tpHandTransform", "groundTransform"):
+    item[key] = copy.deepcopy(native[key])
+# Keep vanilla grip orientation, origin and translation. Only enlarge the book.
+item["tpHandTransform"]["scale"] *= 2
+# Vanilla books use the default first-person transform.
+item["fpHandTransform"] = copy.deepcopy(native.get("fpHandTransform", {}))
+item["fpHandTransform"]["scale"] = item["fpHandTransform"].get("scale", 1) * 2
+write_asset(itempath, item)
+variants = copy.deepcopy(item)
+variants["code"] = "spellbook-colored"
+variants["variantgroups"] = [{"code":"color","states":colors}]
+variants["textures"]["cover"]["base"] = "game:item/lore/{color}"
+write_asset(out / "itemtypes/spellbook-colored.json", variants)
+
+recipes = []
+for prefix, palette in (("book", colors), ("lore-book", lore_colors)):
+    for color in palette:
+        recipes.append({"ingredientPattern":"BKG","width":3,"height":1,"shapeless":True,
+            "ingredients":{"B":{"type":"item","code":"game:"+prefix+"-"+color},
+                           "K":{"type":"item","code":"game:knife-*","isTool":True,"toolDurabilityCost":1},
+                           "G":{"type":"item","code":"game:nugget-gold"}},
+            "output":{"type":"item","code":"syntacticwizardry:spellbook-colored-"+color,"quantity":1}})
+write_asset(out / "recipes/grid/spellbook.json", recipes)
+assert len({r["ingredients"]["B"]["code"] for r in recipes}) == len(recipes)
+assert all(r["output"]["code"].endswith(r["ingredients"]["B"]["code"].split("book-",1)[1]) for r in recipes)
+print(f"Spellbook: native shape {native['shape']['base']}, {len(colors)} colours, {len(recipes)} exact recipes, native hand transform {item['tpHandTransform']}")
+
+# Retain the old packaged textures for compatibility; gold is used by trim.
 p=out/"textures/item/spellbook.png"
 p.parent.mkdir(parents=True,exist_ok=True)
 def pixel(x,y):
@@ -33,62 +113,3 @@ for name,color in [("gold",(211,168,62,255)),("paper",(224,209,171,255))]:
  raw=b"".join(bytes([0])+bytes(color)*16 for _ in range(16))
  (p.parent/("spellbook-"+name+".png")).write_bytes(bytes.fromhex("89504e470d0a1a0a")+chunk(b"IHDR",struct.pack(">IIBBBBB",16,16,8,6,0,0,0))+chunk(b"IDAT",zlib.compress(raw))+chunk(b"IEND",b""))
 
-# Resolve the vanilla book shape from the installed game assets.
-candidates=sorted(p for p in root.rglob("book.json") if "shapes" in p.parts)
-assert candidates,"Native book shape not found"
-native=next((p for p in candidates if "item" in p.parts),candidates[0])
-parts=native.relative_to(root).parts
-shape_index=parts.index("shapes")
-domain=parts[shape_index-1]
-shape_code=domain+":"+("/".join(parts[shape_index+1:])[:-5])
-itempath=out/"itemtypes/spellbook.json"
-item=json.loads(itempath.read_text())
-item["shape"]={"base":shape_code}
-item.pop("textures",None)
-for key in ("fpHandTransform","tpHandTransform","groundTransform","guiTransform"):
- item[key]={"scale":2}
-itempath.write_text(json.dumps(item,indent=2))
-print("Spellbook native shape:",shape_code)
-
-# Preserve native geometry and texture references; articulate the upper cover.
-def load_asset(path):
- text=path.read_text(encoding="utf-8-sig")
- text=re.sub(r'/\*.*?\*/|//[^\n]*','',text,flags=re.S)
- text=re.sub(r'([{,]\s*)([A-Za-z_][\w-]*)(\s*:)',r'\1"\2"\3',text)
- text=re.sub(r',\s*([}\]])',r'\1',text)
- return json.loads(text)
-shape=load_asset(native)
-print("Native book elements:",[(e.get("name"),e.get("from"),e.get("to")) for e in shape["elements"]])
-for k,v in shape.get("textures",{}).items():
- if isinstance(v,str) and ":" not in v: shape["textures"][k]=domain+":"+v
-elements=shape["elements"]
-covers=[e for e in elements if any(w in e.get("name","").lower() for w in ("cover","lid","front","top")) and "from" in e and "to" in e]
-if not covers: covers=[e for e in elements if "from" in e and "to" in e]
-assert covers,"No articulated book geometry found"
-# Choose the uppermost cover, with the thinnest dimension as the cover normal.
-cover=min(covers,key=lambda e:min(e["to"][i]-e["from"][i] for i in range(3)))
-normal=min(range(3),key=lambda i:cover["to"][i]-cover["from"][i])
-parallel=[i for i in range(3) if i!=normal]
-axis=max(parallel,key=lambda i:cover["to"][i]-cover["from"][i])
-hinge=next(i for i in parallel if i!=axis)
-cover=max(covers,key=lambda e:(e["from"][normal]+e["to"][normal])/2)
-origin=[(cover["from"][i]+cover["to"][i])/2 for i in range(3)]
-origin[hinge]=cover["from"][hinge]
-cover["rotationOrigin"]=origin
-name=cover["name"]
-rotation="rotation"+"XYZ"[axis]
-# Select rotation sign so the cover swings away from the page block.
-sign=1 if (axis+1)%3==hinge else -1
-shape["animations"]=[]
-for code in ("open","close"):
- frames=[]
- for frame in range(16):
-  t=frame/15
-  if code=="close":t=1-t
-  t=t*t*(3-2*t)
-  frames.append({"frame":frame,"elements":{name:{rotation:sign*170*t}}})
- shape["animations"].append({"name":code,"code":code,"quantityframes":16,"onActivityStopped":"Stop","onAnimationEnd":"Hold","keyframes":frames})
-(out/"shapes/item/spellbook.json").write_text(json.dumps(shape,indent=2))
-item["shape"]={"base":"syntacticwizardry:item/spellbook"}
-itempath.write_text(json.dumps(item,indent=2))
-print("Animated native cover:",name,origin,rotation)
