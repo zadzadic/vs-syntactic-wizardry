@@ -28,13 +28,18 @@ mkdir -p dist
 python3 - <<'PY'
 import pathlib,zipfile
 p=pathlib.Path('.')
-with zipfile.ZipFile('dist/vs_syntactic_wizardry_0.77-mod.zip','w',zipfile.ZIP_DEFLATED) as z:
+with zipfile.ZipFile('dist/vs_syntactic_wizardry_0.78-mod.zip','w',zipfile.ZIP_DEFLATED) as z:
  for f in [p/'modinfo.json',*sorted(p.glob('assets/**/*'))]:
   if f.is_file():z.write(f,f.as_posix())
  z.write('bin/Release/net10.0/SyntacticWizardry.dll','SyntacticWizardry.dll')
-with zipfile.ZipFile('dist/vs_syntactic_wizardry_0.77-mod.zip') as z:
+with zipfile.ZipFile('dist/vs_syntactic_wizardry_0.78-mod.zip') as z:
  import json
  assert z.testzip() is None
+ import hashlib
+ expected={line.split('  ',1)[1]:line.split('  ',1)[0] for line in pathlib.Path('tools/v076-assets.sha256').read_text().splitlines()}
+ actual={name:hashlib.sha256(z.read(name)).hexdigest() for name in z.namelist() if name.startswith('assets/') and not name.endswith('/')}
+ assert actual==expected, 'Packaged assets differ from v0.76: '+str(sorted(name for name in actual.keys() | expected.keys() if actual.get(name)!=expected.get(name)))
+ print(f'Verified {len(actual)} packaged assets against v0.76')
  assert json.loads(z.read('modinfo.json'))['modid']=='syntacticwizardry'
  assert 'SyntacticWizardry.dll' in z.namelist()
  icons=[n for n in z.namelist() if n.startswith('assets/syntacticwizardry/textures/gui/components/') and n.endswith('.png')]

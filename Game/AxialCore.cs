@@ -66,38 +66,42 @@ internal sealed class AxialResearchDialog : GuiDialog {
   snapshot=Snapshot();var a=capi.World.Player.Entity.WatchedAttributes;
   SingleComposer?.Dispose();
   var bounds=ElementStdBounds.AutosizedMainDialog.WithAlignment(EnumDialogArea.CenterMiddle);
+  // Keep the 1300-unit target on large screens, and fit smaller GUI scales.
+  double width=Math.Min(1300,Math.Max(600,capi.Render.FrameWidth/(double)Vintagestory.API.Config.RuntimeEnv.GUIScale-40));
+  int columns=width>=950?4:3;
+  double gap=14,cardWidth=(width-40-(columns-1)*gap)/columns;
   var c=capi.Gui.CreateCompo("sw-axial-research",bounds)
-   .AddShadedDialogBG(ElementBounds.Fixed(0,0,1300,650))
+   .AddShadedDialogBG(ElementBounds.Fixed(0,0,width,650))
    .AddDialogTitleBar("Axial Core — Research",()=>TryClose())
-   .AddStaticText($"Magic Level: {Research.Level(a)}     Lore: {Research.Lore(a):0.##} / {Research.Needed(a)}     Insight: {Research.Insight(a)}",CairoFont.WhiteSmallText(),ElementBounds.Fixed(20,45,1250,30));
+   .AddStaticText($"Magic Level: {Research.Level(a)}     Lore: {Research.Lore(a):0.##} / {Research.Needed(a)}     Insight: {Research.Insight(a)}",CairoFont.WhiteSmallText(),ElementBounds.Fixed(20,45,width-40,30));
   var tips=new List<(string Text,ElementBounds Bounds)>();
   string[] titles={"Shapes","Effects","Modifiers"};
+  double tabWidth=(width-60)/3;
   for(int branch=0;branch<3;branch++){
    int tab=branch;
-   var b=ElementBounds.Fixed(20+branch*420,82,410,40);
-   c.AddSmallButton(titles[branch],()=>{if(activeTab!=tab){activeTab=tab;tabChanged=true;}return true;},b);
-   if(activeTab==branch)ComponentIcons.Highlight(c,ElementBounds.Fixed(20+branch*420,82,410,40),false);
+   string label=activeTab==branch?"[ "+titles[branch]+" ]":titles[branch];
+   c.AddSmallButton(label,()=>{if(tab!=activeTab){activeTab=tab;tabChanged=true;}return true;},ElementBounds.Fixed(20+branch*(tabWidth+10),82,tabWidth,36));
   }
   int index=0;
   foreach(var n in Research.Nodes.Where(n=>n.Branch==activeTab)){
-   int x=20+(index%4)*320,y=145+(index/4)*120;
+   double x=20+(index%columns)*(cardWidth+gap), y=138+(index/columns)*98;
    index++;
    bool known=Research.Known(a,n),buy=Research.CanBuy(a,n);
    var parent=Research.Nodes.FirstOrDefault(p=>p.Id==n.Parent);
    int rank=Research.Rank(a,n.Id);
    string status=rank==8?"Lv 8 (-70%)":known?$"Lv {rank} (-{(rank-1)*10}%)":buy?"Unlock (1 Insight)":"Locked";
    bool icon=ComponentIcons.Has(n.Id);
-   c.AddSmallButton(icon?"":n.Name,()=>{if(buy)capi.ModLoader.GetModSystem<WizardryMod>().RequestResearch(n.Id);return true;},ElementBounds.Fixed(x,y,300,65));
-   if(icon)ComponentIcons.Add(c,n.Id,ElementBounds.Fixed(x+123,y+5,54,54),!known&&!buy);
-   tips.Add((n.Name+" — "+status,ElementBounds.Fixed(x,y,300,65)));
-   c.AddStaticText(status,CairoFont.WhiteSmallText(),ElementBounds.Fixed(x+8,y+68,284,20));
-   if(known)c.AddStaticText(rank==8?"Mastered":"Upgrade: 1 Insight",CairoFont.WhiteSmallText(),ElementBounds.Fixed(x+8,y+90,284,20));
+   c.AddSmallButton(icon?"":n.Name,()=>{if(buy)capi.ModLoader.GetModSystem<WizardryMod>().RequestResearch(n.Id);return true;},ElementBounds.Fixed(x,y,cardWidth,52));
+   if(icon)ComponentIcons.Add(c,n.Id,ElementBounds.Fixed(x+(cardWidth-44)/2,y+4,44,44),!known&&!buy);
+   tips.Add((n.Name+" — "+status,ElementBounds.Fixed(x,y,cardWidth,52)));
+   c.AddStaticText(status,CairoFont.WhiteSmallText(),ElementBounds.Fixed(x+6,y+53,cardWidth-12,20));
+   if(known)c.AddStaticText(rank==8?"Mastered":"Upgrade: 1 Insight",CairoFont.WhiteSmallText(),ElementBounds.Fixed(x+6,y+73,cardWidth-12,18));
    else if(parent!=null){
     if(ComponentIcons.Has(parent.Id)){
-     c.AddStaticText("Requires:",CairoFont.WhiteSmallText(),ElementBounds.Fixed(x+8,y+90,80,20));
-     ComponentIcons.Add(c,parent.Id,ElementBounds.Fixed(x+90,y+90,20,20));
-     tips.Add(("Requires: "+parent.Name,ElementBounds.Fixed(x+8,y+90,110,20)));
-    }else c.AddStaticText("Requires: "+parent.Name,CairoFont.WhiteSmallText(),ElementBounds.Fixed(x+8,y+90,284,20));
+     c.AddStaticText("Requires:",CairoFont.WhiteSmallText(),ElementBounds.Fixed(x+6,y+73,80,18));
+     ComponentIcons.Add(c,parent.Id,ElementBounds.Fixed(x+89,y+73,18,18));
+     tips.Add(("Requires: "+parent.Name,ElementBounds.Fixed(x+6,y+73,104,18)));
+    }else c.AddStaticText("Requires: "+parent.Name,CairoFont.WhiteSmallText(),ElementBounds.Fixed(x+6,y+73,cardWidth-12,18));
    }
   }
   foreach(var tip in tips)c.AddAutoSizeHoverText(tip.Text,CairoFont.WhiteSmallText(),250,tip.Bounds);
