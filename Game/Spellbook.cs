@@ -41,9 +41,22 @@ public sealed class Spellbook:Item {
  }
 
  public override void OnHeldInteractStart(ItemSlot slot,EntityAgent byEntity,BlockSelection blockSel,EntitySelection entitySel,bool firstEvent,ref EnumHandHandling handHandling){
-  if(!byEntity.Controls.CtrlKey)return;
   handHandling=EnumHandHandling.PreventDefault;
-  if(firstEvent&&byEntity is EntityPlayer ep&&ep.Player is IServerPlayer p)api.ModLoader.GetModSystem<SpellbookRuntime>().Open(p,slot);
+  if(byEntity is not EntityPlayer ep||ep.Player is not IServerPlayer p)return;
+  var runtime=api.ModLoader.GetModSystem<SpellbookRuntime>();
+  if(byEntity.Controls.CtrlKey){if(firstEvent)runtime.Open(p,slot);return;}
+  api.ModLoader.GetModSystem<WizardryMod>().Cast(p,slot,entitySel?.Entity?.EntityId??0,firstEvent);
+ }
+ public override bool OnHeldInteractStep(float secondsUsed,ItemSlot slot,EntityAgent byEntity,BlockSelection blockSel,EntitySelection entitySel){
+  if(byEntity.Controls.CtrlKey)return false;
+  if(byEntity is EntityPlayer ep&&ep.Player is IServerPlayer p)return api.ModLoader.GetModSystem<WizardryMod>().StepChannel(p,slot);
+  return api.ModLoader.GetModSystem<SpellbookRuntime>().SelectedSpell(slot.Itemstack)?.Attributes.GetString("syntacticwizardryspell","").Contains("\"channel\"")==true;
+ }
+ public override void OnHeldInteractStop(float secondsUsed,ItemSlot slot,EntityAgent byEntity,BlockSelection blockSel,EntitySelection entitySel){
+  if(byEntity is EntityPlayer ep&&ep.Player is IServerPlayer p)api.ModLoader.GetModSystem<WizardryMod>().StopChannel(p);
+ }
+ public override bool OnHeldInteractCancel(float secondsUsed,ItemSlot slot,EntityAgent byEntity,BlockSelection blockSel,EntitySelection entitySel,EnumItemUseCancelReason cancelReason){
+  OnHeldInteractStop(secondsUsed,slot,byEntity,blockSel,entitySel);return true;
  }
 }
 internal sealed class SpellbookSlot:ItemSlot {
@@ -60,13 +73,35 @@ internal sealed class SpellbookInventory:InventoryGeneric {
  internal void Restore(byte[] bytes){if(bytes.Length==0)return;FromTreeAttributes(TreeAttribute.CreateFromBytes(bytes));ResolveBlocksOrItems();}
 }
 internal sealed class SpellbookDialog:GuiDialog {
- readonly SpellbookInventory inv;readonly Action closed;
+ readonly SpellbookInventory inv;readonly Action closed;readonly Action<int> cycle;internal int ActiveSlot;
  public override string ToggleKeyCombinationCode=>null!;
  public override bool UnregisterOnClose=>true;
- public SpellbookDialog(ICoreClientAPI api,SpellbookInventory inv,Action closed):base(api){
- this.inv=inv;this.closed=closed;
+ public SpellbookDialog(ICoreClientAPI api,SpellbookInventory inv,int selected,Action<int> cycle,Action closed):base(api){
+ this.inv=inv;this.closed=closed;this.cycle=cycle;ActiveSlot=SpellbookSelectionRules.Normalize(selected);
  var grid=ElementStdBounds.SlotGrid(EnumDialogArea.None,20,45,5,2);
  SingleComposer=api.Gui.CreateCompo("sw-spellbook",ElementStdBounds.AutosizedMainDialog.WithAlignment(EnumDialogArea.CenterMiddle)).AddShadedDialogBG(ElementBounds.Fixed(0,0,grid.fixedWidth+40,grid.fixedHeight+65)).AddDialogTitleBar("Spellbook",()=>TryClose()).AddItemSlotGrid(inv,packet=>api.Network.SendPacketClient(packet),5,Enumerable.Range(0,10).ToArray(),grid,"book-grid").Compose();
+ }
+ public override void OnKeyDown(KeyEvent args){
+  if(!args.Handled&&!args.CtrlPressed&&!args.ShiftPressed&&!args.AltPressed){
+   if(args.KeyCode==(int)GlKeys.BracketLeft||args.KeyCode==(int)GlKeys.BracketRight){
+    cycle(args.KeyCode==(int)GlKeys.BracketLeft?-1:1);args.Handled=true;return;
+   }
+  }
+  base.OnKeyDown(args);
+ }
+ public override void OnRenderGUI(float deltaTime){
+  base.OnRenderGUI(deltaTime);
+  if(!IsOpened())return;
+  var bounds=SingleComposer.GetSlotGrid("book-grid").SlotBounds;
+  if(bounds==null||ActiveSlot>=bounds.Length)return;
+  var b=bounds[ActiveSlot];
+  float t=Math.Max(2f,2f*Vintagestory.API.Config.RuntimeEnv.GUIScale);
+  float x=(float)b.renderX,y=(float)b.renderY,w=(float)b.OuterWidth,h=(float)b.OuterHeight;
+  int color=unchecked((int)0xffffcc55);
+  capi.Render.RenderRectangle(x,y,52,w,t,color);
+  capi.Render.RenderRectangle(x,y+h-t,52,w,t,color);
+  capi.Render.RenderRectangle(x,y,52,t,h,color);
+  capi.Render.RenderRectangle(x+w-t,y,52,t,h,color);
  }
  public override void OnGuiOpened(){base.OnGuiOpened();var packet=capi.World.Player.InventoryManager.OpenInventory(inv);if(packet!=null)capi.Network.SendPacketClient(packet);}
  public override void OnGuiClosed(){capi.World.Player.InventoryManager.CloseInventoryAndSync(inv);closed();base.OnGuiClosed();}
@@ -76,8 +111,13 @@ internal sealed class SpellbookDialog:GuiDialog {
  [ProtoMember(2)] public bool Open {get;set;}
  [ProtoMember(3)] public bool Instant {get;set;}
 }
+[ProtoContract] public sealed class SpellbookSelection {
+ [ProtoMember(1)] public int Delta {get;set;}
+ [ProtoMember(2)] public int Index {get;set;}
+ [ProtoMember(3)] public string Session {get;set;}="";
+}
 public sealed class SpellbookRuntime:ModSystem {
- const string Key="swbookcontents",VisualKey="swbookvisualid";
+ const string Key="swbookcontents",VisualKey="swbookvisualid",ActiveKey="swbookactiveslot";
  ICoreServerAPI server=null!;ICoreClientAPI client=null!;IServerNetworkChannel snet=null!;IClientNetworkChannel cnet=null!;
  sealed record Session(IServerPlayer Player,ItemSlot Slot,ItemStack Stack,SpellbookInventory Inventory,string Id,string BookId);
  readonly Dictionary<string,Session> sessions=new();
@@ -89,23 +129,74 @@ public sealed class SpellbookRuntime:ModSystem {
 
  public override void StartServerSide(ICoreServerAPI api){
   server=api;
-  snet=api.Network.RegisterChannel("sw-book").RegisterMessageType<StorageOpen>().RegisterMessageType<StorageClose>().RegisterMessageType<SpellbookVisual>()
-   .SetMessageHandler<StorageClose>((p,m)=>api.Event.EnqueueMainThreadTask(()=>{if(sessions.TryGetValue(p.PlayerUID,out var s)&&s.Id==m.Session)Close(p);},"sw-book-close"));
+  snet=api.Network.RegisterChannel("sw-book").RegisterMessageType<StorageOpen>().RegisterMessageType<StorageClose>().RegisterMessageType<SpellbookVisual>().RegisterMessageType<SpellbookSelection>()
+   .SetMessageHandler<StorageClose>((p,m)=>api.Event.EnqueueMainThreadTask(()=>{if(sessions.TryGetValue(p.PlayerUID,out var s)&&s.Id==m.Session)Close(p);},"sw-book-close"))
+   .SetMessageHandler<SpellbookSelection>((p,m)=>api.Event.EnqueueMainThreadTask(()=>Cycle(p,m),"sw-book-select"));
   api.Event.PlayerDisconnect+=Close;
   api.Event.PlayerNowPlaying+=SyncVisuals;
   tick=api.Event.RegisterGameTickListener(_=>ServerTick(),100);
  }
  public override void StartClientSide(ICoreClientAPI api){
   client=api;
-  cnet=api.Network.RegisterChannel("sw-book").RegisterMessageType<StorageOpen>().RegisterMessageType<StorageClose>().RegisterMessageType<SpellbookVisual>()
+  cnet=api.Network.RegisterChannel("sw-book").RegisterMessageType<StorageOpen>().RegisterMessageType<StorageClose>().RegisterMessageType<SpellbookVisual>().RegisterMessageType<SpellbookSelection>()
    .SetMessageHandler<StorageOpen>(m=>api.Event.EnqueueMainThreadTask(()=>Receive(m),"sw-book-open"))
    .SetMessageHandler<StorageClose>(m=>api.Event.EnqueueMainThreadTask(()=>{if(current==m.Session)dialog?.TryClose();},"sw-book-close"))
-   .SetMessageHandler<SpellbookVisual>(m=>api.Event.EnqueueMainThreadTask(()=>ReceiveVisual(m),"sw-book-visual"));
+   .SetMessageHandler<SpellbookVisual>(m=>api.Event.EnqueueMainThreadTask(()=>ReceiveVisual(m),"sw-book-visual"))
+   .SetMessageHandler<SpellbookSelection>(m=>api.Event.EnqueueMainThreadTask(()=>{
+    if(dialog?.IsOpened()==true&&current==m.Session)dialog.ActiveSlot=SpellbookSelectionRules.Normalize(m.Index);
+   },"sw-book-selection"));
+  api.Input.RegisterHotKey("sw-book-prev","Spellbook: previous spell",GlKeys.BracketLeft,HotkeyType.CharacterControls);
+  api.Input.RegisterHotKey("sw-book-next","Spellbook: next spell",GlKeys.BracketRight,HotkeyType.CharacterControls);
+  api.Input.SetHotKeyHandler("sw-book-prev",_=>CycleHeld(-1));
+  api.Input.SetHotKeyHandler("sw-book-next",_=>CycleHeld(1));
   clientTick=api.Event.RegisterGameTickListener(_=>{
    long now=client.World.ElapsedMilliseconds;
    foreach(var (id,motion) in clientMotion.ToArray())
     if(!motion.Opening&&motion.Fraction(now)==0f)clientMotion.Remove(id);
   },1000);
+ }
+ internal static int Active(ItemStack stack)=>SpellbookSelectionRules.Normalize(stack.Attributes.GetInt(ActiveKey,0));
+ internal ItemStack? SelectedSpell(ItemStack? stack){
+  if(stack?.Collectible is not Spellbook)return null;
+  var bytes=stack.Attributes.GetBytes(Key);
+  if(bytes==null||bytes.Length==0)return null;
+  var inv=new SpellbookInventory("swbook-read",server!=null?(ICoreAPI)server:client);
+  inv.Restore(bytes);
+  var spell=inv[Active(stack)].Itemstack;
+  return spell?.Collectible is WrittenSpell?spell:null;
+ }
+ internal bool CanCast(IServerPlayer p)=>!sessions.ContainsKey(p.PlayerUID);
+ bool CycleHeld(int delta){
+  if(dialog?.IsOpened()==true)return false; // The dialog handles its own bracket events.
+  if(client.World.Player?.InventoryManager.ActiveHotbarSlot.Itemstack?.Collectible is not Spellbook)return false;
+  cnet.SendPacket(new SpellbookSelection{Delta=delta});return true;
+ }
+ void Cycle(IServerPlayer p,SpellbookSelection m){
+  if(!p.Entity.Alive||m.Delta is not (-1 or 1))return;
+  var slot=p.InventoryManager.ActiveHotbarSlot;
+  if(slot.Itemstack?.Collectible is not Spellbook)return;
+  var stack=slot.Itemstack;
+  if(sessions.TryGetValue(p.PlayerUID,out var s)){
+   if(!Valid(s)||s.Id!=m.Session)return;
+  }else if(!string.IsNullOrEmpty(m.Session))return;
+  int selected=SpellbookSelectionRules.Cycle(Active(stack),m.Delta);
+  server.ModLoader.GetModSystem<WizardryMod>().StopChannel(p);
+  stack.Attributes.SetInt(ActiveKey,selected);slot.MarkDirty();
+  snet.SendPacket(new SpellbookSelection{Index=selected,Session=s?.Id??""},p);
+  if(s==null){
+   var spell=SelectedSpell(stack);
+   p.SendMessage(0,$"Spellbook {selected+1}/10: "+(spell==null?"Empty":spell.Collectible.GetHeldItemName(spell)),EnumChatType.Notification);
+  }
+ }
+ internal void CastVisual(IServerPlayer p,ItemSlot slot){
+  if(slot.Itemstack?.Collectible is not Spellbook||slot!=p.InventoryManager.ActiveHotbarSlot)return;
+  var stack=slot.Itemstack;string id=stack.Attributes.GetString(VisualKey,"");
+  if(!Guid.TryParseExact(id,"N",out _)||sessions.Values.Any(other=>other.BookId==id)){
+   id=Guid.NewGuid().ToString("N");stack.Attributes.SetString(VisualKey,id);slot.MarkDirty();
+  }
+  bool alreadyOpen=openBooks.ContainsKey(id);
+  openBooks[id]=SpellbookMotion.IdleDeadline(server.World.ElapsedMilliseconds);
+  if(!alreadyOpen)snet.BroadcastPacket(new SpellbookVisual{BookId=id,Open=true});
  }
  static bool Valid(Session s)=>s.Player.Entity.Alive&&ReferenceEquals(s.Player.InventoryManager.ActiveHotbarSlot,s.Slot)&&ReferenceEquals(s.Slot.Itemstack,s.Stack);
  void ServerTick(){
@@ -134,6 +225,7 @@ public sealed class SpellbookRuntime:ModSystem {
  internal void Open(IServerPlayer p,ItemSlot slot){
   if(slot!=p.InventoryManager.ActiveHotbarSlot||slot.Itemstack?.Collectible is not Spellbook)return;
   if(sessions.ContainsKey(p.PlayerUID))return;
+  server.ModLoader.GetModSystem<WizardryMod>().StopChannel(p);
   string id=Guid.NewGuid().ToString("N");var inv=new SpellbookInventory("swbook-"+id,server){Viewer=p.PlayerUID};
   var stack=slot.Itemstack;inv.Restore(stack.Attributes.GetBytes(Key)??Array.Empty<byte>());
   string bookId=stack.Attributes.GetString(VisualKey,"");
@@ -146,7 +238,7 @@ public sealed class SpellbookRuntime:ModSystem {
   inv.SlotModified+=_=>{stack.Attributes.SetBytes(Key,inv.Snapshot());if(ReferenceEquals(slot.Itemstack,stack))slot.MarkDirty();};
   inv.OnInventoryClosed+=_=>End(s);
   p.InventoryManager.Inventories[inv.InventoryID]=inv;
-  snet.SendPacket(new StorageOpen{Session=id,InventoryId=inv.InventoryID,Capacity=10,Contents=inv.Snapshot()},p);p.InventoryManager.OpenInventory(inv);
+  snet.SendPacket(new StorageOpen{Session=id,InventoryId=inv.InventoryID,Capacity=10,Contents=inv.Snapshot(),ActiveSlot=Active(stack)},p);p.InventoryManager.OpenInventory(inv);
   if(sessions.TryGetValue(p.PlayerUID,out var active)&&active.Id==id){
    openBooks[bookId]=long.MaxValue;
    snet.BroadcastPacket(new SpellbookVisual{BookId=bookId,Open=true});
@@ -165,7 +257,7 @@ public sealed class SpellbookRuntime:ModSystem {
   dialog?.TryClose();dialog?.Dispose();
   var inv=new SpellbookInventory(m.InventoryId,client){Viewer=client.World.Player.PlayerUID};inv.Restore(m.Contents);
   client.World.Player.InventoryManager.Inventories[inv.InventoryID]=inv;current=m.Session;
-  dialog=new SpellbookDialog(client,inv,()=>cnet.SendPacket(new StorageClose{Session=m.Session}));
+  dialog=new SpellbookDialog(client,inv,m.ActiveSlot,delta=>cnet.SendPacket(new SpellbookSelection{Session=m.Session,Delta=delta}),()=>cnet.SendPacket(new StorageClose{Session=m.Session}));
   if(!dialog.TryOpen())cnet.SendPacket(new StorageClose{Session=m.Session});
  }
  public override void Dispose(){

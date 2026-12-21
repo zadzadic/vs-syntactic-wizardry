@@ -1,6 +1,8 @@
 using SyntacticWizardry.Core;
 using System.Numerics;
 var engine=new Engine(new Registry());var spell=Engine.Starter();void Check(bool b,string m){if(!b)throw new Exception(m);}
+Check(SpellbookSelectionRules.Cycle(0,-1)==9&&SpellbookSelectionRules.Cycle(9,1)==0,"spellbook selection wraps both directions");
+Check(SpellbookSelectionRules.Cycle(4,1)==5&&SpellbookSelectionRules.Cycle(4,-1)==3&&SpellbookSelectionRules.Normalize(-100)==0&&SpellbookSelectionRules.Normalize(100)==9,"spellbook selection normalizes and moves one slot");
 var motion=new SpellbookMotion(0,false,1000).Retarget(true,1000);
 Check(motion.Frame(1000)==0&&motion.Frame(1300)==16&&motion.Frame(1600)==32,"spellbook opens smoothly in 600 ms");
 Check(motion.Frame(60000)==32,"spellbook stays open until close signal");

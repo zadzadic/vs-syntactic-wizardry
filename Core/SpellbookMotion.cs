@@ -27,3 +27,10 @@ public readonly record struct SpellbookMotion(float StartFraction, bool Opening,
     public static float Angle(int frame) => OpenAngle * Math.Clamp(frame, 0, FrameCount) / FrameCount;
     public static long IdleDeadline(long now) => now + IdleMilliseconds;
 }
+
+public static class SpellbookSelectionRules
+{
+    public const int Count = 10;
+    public static int Normalize(int index) => Math.Clamp(index, 0, Count - 1);
+    public static int Cycle(int index, int delta) => (Normalize(index) + Math.Sign(delta) + Count) % Count;
+}
