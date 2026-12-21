@@ -101,6 +101,8 @@ def enlarge_in_hand(transform, factor):
     return scaled
 
 item["tpHandTransform"] = enlarge_in_hand(native["tpHandTransform"], 2)
+# Correct sideways held orientation without changing the hand pivot or scale.
+item["tpHandTransform"]["rotation"]["y"] += 90
 # The actual player held-item renderer selects tpHandTransform in both
 # camera modes. Do not replace the vanilla legacy FP transform with a
 # scale-only definition; leave the game's default intact when unspecified.
