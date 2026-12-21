@@ -116,7 +116,14 @@ public sealed class Engine(Registry registry) {
   }
   return Math.Max(1,lifetime);
  }
- public static float BaseComponentCost(Cell c)=>c.Id=="light"&&c.Settings.GetValueOrDefault("potence",1)==2?10f:1f;
+ public static float BaseComponentCost(Cell c)=>c.Id switch {
+  "touch"=>1f, "target"=>3f, "missile"=>3f, "chain"=>5f, "rune"=>5f, "floating"=>3f,
+  "sphere"=>9f, "box"=>9f, "circle"=>7f, "cone"=>7f, "triangle"=>7f,
+  "damage"=>4f, "restore"=>8f, "move"=>4f, "light"=>c.Settings.GetValueOrDefault("potence",1)==2?10f:1f,
+  "siphon"=>5f, "mark"=>1f, "teleport"=>13f, "protection"=>8f, "flight"=>13f, "storage"=>5f,
+  "gravity"=>8f, "dig"=>3f, "temporary_block"=>3f, "alter"=>5f, "duration"=>3f, "channel"=>3f, "homing"=>5f,
+  _=>1f
+ };
  public float Cost(Spell spell,float multiplier=1)=>spell.Cells.Sum(BaseComponentCost)*multiplier;
  public static string Encode(Spell s)=>JsonSerializer.Serialize(s);
  public Spell Decode(string json){if(string.IsNullOrEmpty(json)||json.Length>MaxJson)throw new FormatException("Spell data too large or empty.");var s=JsonSerializer.Deserialize<Spell>(json,new JsonSerializerOptions{MaxDepth=12});var error=Validate(s);if(error!=null)throw new FormatException(error);return s!;}
