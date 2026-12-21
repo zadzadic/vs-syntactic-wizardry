@@ -10,15 +10,18 @@ public sealed class EntityMagicLight:Entity,IPointLight {
  private readonly Vec3d lightPos=new();
  Vec3f IPointLight.Color {get;}=new(10,9,7);
  Vec3d IPointLight.Pos=>lightPos;
- public override bool IsInteractable=>WatchedAttributes.GetBool("swPermanent");
- public override bool ReceiveDamage(DamageSource damageSource,float damage){if(WatchedAttributes.GetBool("swPermanent")&&damage>0&&Api.Side==EnumAppSide.Server){Die(EnumDespawnReason.Removed);return true;}return false;}
+ private bool Permanent=>Code?.Path=="magiclightpermanent"||WatchedAttributes.GetBool("swPermanent");
+ public override bool IsInteractable=>Permanent;
+ public override bool AdjustCollisionBoxToAnimation=>false;
+ public override void OnInteract(EntityAgent byEntity,ItemSlot itemslot,Vec3d hitPosition,EnumInteractMode mode){if(Permanent&&mode==EnumInteractMode.Attack&&Api.Side==EnumAppSide.Server){Die(EnumDespawnReason.Removed);return;}base.OnInteract(byEntity,itemslot,hitPosition,mode);}
+ public override bool ReceiveDamage(DamageSource damageSource,float damage){if(Permanent&&damage>0&&Api.Side==EnumAppSide.Server){Die(EnumDespawnReason.Removed);return true;}return false;}
  public override bool ApplyGravity=>false;
  public override void Initialize(EntityProperties properties,ICoreAPI api,long chunkIndex){
-  base.Initialize(properties,api,chunkIndex);lightPos.Set(Pos.X,Pos.Y,Pos.Z);
+  base.Initialize(properties,api,chunkIndex);if(Permanent){SetCollisionBox(.35f,.35f);SetSelectionBox(.35f,.35f);IsRendered=true;}lightPos.Set(Pos.X,Pos.Y,Pos.Z);
   if(api is ICoreClientAPI client){client.Render.AddPointLight(this);if(Code.Path=="magiclightpermanent")client.ModLoader.GetModSystem<MagicLightVisualSystem>().Track(this);}
  }
  public override void OnGameTick(float dt){
-  base.OnGameTick(dt);
+  base.OnGameTick(dt);if(Permanent)IsRendered=true;
   long target=WatchedAttributes.GetLong("swTarget");
   if(target!=0){
    var e=World.GetEntityById(target);

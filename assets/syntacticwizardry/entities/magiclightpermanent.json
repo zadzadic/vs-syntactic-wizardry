@@ -4,10 +4,6 @@
   "tags": [
     "inanimate"
   ],
-  "hitboxSize": {
-    "x": 0.35,
-    "y": 0.35
-  },
   "client": {
     "renderer": null,
     "behaviors": [
@@ -18,5 +14,13 @@
   },
   "server": {
     "behaviors": []
+  },
+  "collisionBoxSize": {
+    "x": 0.35,
+    "y": 0.35
+  },
+  "selectionBoxSize": {
+    "x": 0.35,
+    "y": 0.35
   }
 }
