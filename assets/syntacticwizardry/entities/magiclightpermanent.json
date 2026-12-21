@@ -5,7 +5,16 @@
     "inanimate"
   ],
   "client": {
-    "renderer": null,
+    "renderer": "Shape",
+    "shape": {
+      "base": "syntacticwizardry:entity/magiclightpermanent"
+    },
+    "textures": {
+      "all": {
+        "base": "syntacticwizardry:entity/missile"
+      }
+    },
+    "size": 1,
     "behaviors": [
       {
         "code": "interpolateposition"
