@@ -57,39 +57,47 @@ internal sealed class AxialResearchDialog : GuiDialog {
  public override string ToggleKeyCombinationCode => null!;
  public override bool UnregisterOnClose => true;
  private string snapshot="";
+ private int activeTab;
+ private bool tabChanged;
  internal AxialResearchDialog(ICoreClientAPI api):base(api){Build();}
  private string Snapshot(){var a=capi.World.Player.Entity.WatchedAttributes;return $"{Research.Level(a)}/{Research.Lore(a)}/{Research.Insight(a)}:"+string.Join(",",Research.Nodes.Select(n=>n.Id+":"+Research.Rank(a,n.Id)));}
- public override void OnRenderGUI(float dt){if(snapshot!=Snapshot())Build();base.OnRenderGUI(dt);}
+ public override void OnRenderGUI(float dt){if(tabChanged||snapshot!=Snapshot()){tabChanged=false;Build();}base.OnRenderGUI(dt);}
  private void Build(){
   snapshot=Snapshot();var a=capi.World.Player.Entity.WatchedAttributes;
   SingleComposer?.Dispose();
   var bounds=ElementStdBounds.AutosizedMainDialog.WithAlignment(EnumDialogArea.CenterMiddle);
   var c=capi.Gui.CreateCompo("sw-axial-research",bounds)
-   .AddShadedDialogBG(ElementBounds.Fixed(0,0,1050,650))
+   .AddShadedDialogBG(ElementBounds.Fixed(0,0,1300,650))
    .AddDialogTitleBar("Axial Core — Research",()=>TryClose())
-   .AddStaticText($"Magic Level: {Research.Level(a)}     Lore: {Research.Lore(a):0.##} / {Research.Needed(a)}     Insight: {Research.Insight(a)}",CairoFont.WhiteSmallText(),ElementBounds.Fixed(20,45,1000,30));
+   .AddStaticText($"Magic Level: {Research.Level(a)}     Lore: {Research.Lore(a):0.##} / {Research.Needed(a)}     Insight: {Research.Insight(a)}",CairoFont.WhiteSmallText(),ElementBounds.Fixed(20,45,1250,30));
   var tips=new List<(string Text,ElementBounds Bounds)>();
   string[] titles={"Shapes","Effects","Modifiers"};
   for(int branch=0;branch<3;branch++){
-   int x=20+branch*345,y=110;
-   c.AddStaticText(titles[branch],CairoFont.WhiteSmallText(),ElementBounds.Fixed(x,80,330,25));
-   foreach(var n in Research.Nodes.Where(n=>n.Branch==branch)){
-    bool known=Research.Known(a,n),buy=Research.CanBuy(a,n);
-    var parent=Research.Nodes.FirstOrDefault(p=>p.Id==n.Parent);
-    int rank=Research.Rank(a,n.Id);string status=rank==8?"Lv 8 (-70%)":known?$"Lv {rank} (-{(rank-1)*10}%)":buy?"Unlock (1 Insight)":"Locked";
-    bool icon=ComponentIcons.Has(n.Id);
-    c.AddSmallButton(icon?status:n.Name+" — "+status,()=>{if(buy)capi.ModLoader.GetModSystem<WizardryMod>().RequestResearch(n.Id);return true;},ElementBounds.Fixed(x,y,325,23));
-    if(icon)ComponentIcons.Add(c,n.Id,ElementBounds.Fixed(x+8,y+1,21,21),!known&&!buy);
-    tips.Add((n.Name+" — "+status,ElementBounds.Fixed(x,y,325,23)));
-    if(known)c.AddStaticText(rank==8?"Mastered":"Upgrade: 1 Insight",CairoFont.WhiteSmallText(),ElementBounds.Fixed(x+8,y+23,320,16));
-    else if(parent!=null){
-     if(ComponentIcons.Has(parent.Id)){
-      c.AddStaticText("Requires:",CairoFont.WhiteSmallText(),ElementBounds.Fixed(x+8,y+23,75,16));
-      ComponentIcons.Add(c,parent.Id,ElementBounds.Fixed(x+85,y+23,15,15));
-      tips.Add(("Requires: "+parent.Name,ElementBounds.Fixed(x+8,y+23,95,16)));
-     }else c.AddStaticText("Requires: "+parent.Name,CairoFont.WhiteSmallText(),ElementBounds.Fixed(x+8,y+23,320,16));
-    }
-    y+=35;
+   int tab=branch;
+   var b=ElementBounds.Fixed(20+branch*420,82,410,40);
+   c.AddSmallButton(titles[branch],()=>{if(activeTab!=tab){activeTab=tab;tabChanged=true;}return true;},b);
+   if(activeTab==branch)ComponentIcons.Highlight(c,ElementBounds.Fixed(20+branch*420,82,410,40),false);
+  }
+  int index=0;
+  foreach(var n in Research.Nodes.Where(n=>n.Branch==activeTab)){
+   int x=20+(index%4)*320,y=145+(index/4)*120;
+   index++;
+   bool known=Research.Known(a,n),buy=Research.CanBuy(a,n);
+   var parent=Research.Nodes.FirstOrDefault(p=>p.Id==n.Parent);
+   int rank=Research.Rank(a,n.Id);
+   string status=rank==8?"Lv 8 (-70%)":known?$"Lv {rank} (-{(rank-1)*10}%)":buy?"Unlock (1 Insight)":"Locked";
+   bool icon=ComponentIcons.Has(n.Id);
+   c.AddSmallButton(icon?"":n.Name,()=>{if(buy)capi.ModLoader.GetModSystem<WizardryMod>().RequestResearch(n.Id);return true;},ElementBounds.Fixed(x,y,300,65));
+   if(icon)ComponentIcons.Add(c,n.Id,ElementBounds.Fixed(x+123,y+5,54,54),!known&&!buy);
+   tips.Add((n.Name+" — "+status,ElementBounds.Fixed(x,y,300,65)));
+   c.AddStaticText(status,CairoFont.WhiteSmallText(),ElementBounds.Fixed(x+8,y+68,284,20));
+   if(known)c.AddStaticText(rank==8?"Mastered":"Upgrade: 1 Insight",CairoFont.WhiteSmallText(),ElementBounds.Fixed(x+8,y+90,284,20));
+   else if(parent!=null){
+    if(ComponentIcons.Has(parent.Id)){
+     c.AddStaticText("Requires:",CairoFont.WhiteSmallText(),ElementBounds.Fixed(x+8,y+90,80,20));
+     ComponentIcons.Add(c,parent.Id,ElementBounds.Fixed(x+90,y+90,20,20));
+     tips.Add(("Requires: "+parent.Name,ElementBounds.Fixed(x+8,y+90,110,20)));
+    }else c.AddStaticText("Requires: "+parent.Name,CairoFont.WhiteSmallText(),ElementBounds.Fixed(x+8,y+90,284,20));
    }
   }
   foreach(var tip in tips)c.AddAutoSizeHoverText(tip.Text,CairoFont.WhiteSmallText(),250,tip.Bounds);
