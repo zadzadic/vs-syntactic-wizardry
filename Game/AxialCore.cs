@@ -47,7 +47,7 @@ public sealed class BlockAxialCore : Block {
   if(world.Api.Side==EnumAppSide.Server && byPlayer is Vintagestory.API.Server.IServerPlayer sp)world.Api.ModLoader.GetModSystem<WizardryMod>().OpenResearch(sp,blockSel.Position);
   if(world.Api is ICoreClientAPI capi && byPlayer.PlayerUID == capi.World.Player.PlayerUID) {
    if(dialog?.IsOpened() == true) return true;
-   dialog = new AxialResearchDialog(capi);
+   dialog = new AxialResearchDialog(capi,blockSel.Position);
    dialog.TryOpen();
   }
   return true;
@@ -59,12 +59,53 @@ internal sealed class AxialResearchDialog : GuiDialog {
  private string snapshot="";
  private int activeTab;
  private bool tabChanged;
- internal AxialResearchDialog(ICoreClientAPI api):base(api){Build();}
+ private readonly BlockPos corePosition;
+ private readonly WizardryMod mod;
+ private readonly Dictionary<string,ElementBounds> researchButtons=new();
+ private string? pressedNode;
+ private string feedback="";
+ private int seenFeedback;
+ internal AxialResearchDialog(ICoreClientAPI api,BlockPos pos):base(api){
+  corePosition=pos.Copy();
+  mod=api.ModLoader.GetModSystem<WizardryMod>();
+  seenFeedback=mod.ResearchFeedbackVersion;
+  Build();
+ }
+ private string? NodeAt(int x,int y)=>researchButtons.FirstOrDefault(b=>b.Value.PointInside(x,y)).Key;
+ private bool ClickResearch(string id){
+  feedback="Researching "+ComponentIcons.Name(id)+"...";
+  tabChanged=true;
+  mod.RequestResearch(id,corePosition);
+  return true;
+ }
+ // Use the entire research tile, including the status caption, as a hit target.
+ // Handle the click before native hover/icon overlays; the server decides eligibility.
+ public override void OnMouseDown(MouseEvent args){
+  if(args.Button==EnumMouseButton.Left){
+   pressedNode=NodeAt(args.X,args.Y);
+   if(pressedNode!=null){args.Handled=true;return;}
+  }
+  base.OnMouseDown(args);
+ }
+ public override void OnMouseUp(MouseEvent args){
+  if(args.Button==EnumMouseButton.Left&&pressedNode!=null){
+   string id=pressedNode;pressedNode=null;
+   if(NodeAt(args.X,args.Y)==id)ClickResearch(id);
+   args.Handled=true;return;
+  }
+  base.OnMouseUp(args);
+ }
  private string Snapshot(){var a=capi.World.Player.Entity.WatchedAttributes;return $"{Research.Level(a)}/{Research.Lore(a)}/{Research.Insight(a)}:"+string.Join(",",Research.Nodes.Select(n=>n.Id+":"+Research.Rank(a,n.Id)));}
- public override void OnRenderGUI(float dt){if(tabChanged||snapshot!=Snapshot()){tabChanged=false;Build();}base.OnRenderGUI(dt);}
+ public override void OnRenderGUI(float dt){
+  if(seenFeedback!=mod.ResearchFeedbackVersion){
+   seenFeedback=mod.ResearchFeedbackVersion;feedback=mod.ResearchFeedback;tabChanged=true;
+  }
+  if(tabChanged||snapshot!=Snapshot()){tabChanged=false;Build();}
+  base.OnRenderGUI(dt);
+ }
  private void Build(){
   snapshot=Snapshot();var a=capi.World.Player.Entity.WatchedAttributes;
-  SingleComposer?.Dispose();
+  SingleComposer?.Dispose();researchButtons.Clear();
   var bounds=ElementStdBounds.AutosizedMainDialog.WithAlignment(EnumDialogArea.CenterMiddle);
   // Keep the 1300-unit target on large screens, and fit smaller GUI scales.
   double width=Math.Min(1300,Math.Max(600,capi.Render.FrameWidth/(double)Vintagestory.API.Config.RuntimeEnv.GUIScale-40));
@@ -81,6 +122,7 @@ internal sealed class AxialResearchDialog : GuiDialog {
    string label=activeTab==branch?"[ "+titles[branch]+" ]":titles[branch];
    c.AddSmallButton(label,()=>{if(tab!=activeTab){activeTab=tab;tabChanged=true;}return true;},ElementBounds.Fixed(20+branch*(tabWidth+10),82,tabWidth,36));
   }
+  if(feedback.Length>0)c.AddStaticText(feedback,CairoFont.WhiteSmallText(),ElementBounds.Fixed(20,120,width-40,22));
   // A left-to-right tree: depth determines the column, and each parent
   // is centered between its first and last child. Ordering follows Research.Nodes.
   var nodes=Research.Nodes.Where(n=>n.Branch==activeTab).ToArray();
@@ -134,11 +176,13 @@ internal sealed class AxialResearchDialog : GuiDialog {
    string detail=known?(rank==8?"Mastered":"Upgrade: 1 Insight"):parent!=null?"Requires: "+parent.Name:"Unlock: 1 Insight";
    bool icon=ComponentIcons.Has(n.Id);
    string label=icon?"":n.Id=="block_interaction"?"Block Interact.":n.Name;
-   c.AddSmallButton(label,()=>{if(buy)capi.ModLoader.GetModSystem<WizardryMod>().RequestResearch(n.Id);return true;},ElementBounds.Fixed(x,y,cardWidth,buttonHeight));
+   c.AddSmallButton(label,()=>ClickResearch(n.Id),ElementBounds.Fixed(x,y,cardWidth,buttonHeight));
    if(icon)ComponentIcons.Add(c,n.Id,ElementBounds.Fixed(x+(cardWidth-iconSize)/2,y+(buttonHeight-iconSize)/2,iconSize,iconSize),!known&&!buy);
    string shortStatus=known?(cardWidth<100?$"Lv {rank}":status):buy?(cardWidth<130?"Unlock (1)":status):"Locked";
    c.AddStaticText(shortStatus,CairoFont.WhiteSmallText(),EnumTextOrientation.Center,ElementBounds.Fixed(x,y+buttonHeight+2,cardWidth,18));
-   tips.Add((n.Name+" — "+status+"\n"+detail,ElementBounds.Fixed(x,y,cardWidth,buttonHeight+20)));
+   var tileBounds=ElementBounds.Fixed(x,y,cardWidth,buttonHeight+20);
+   researchButtons[n.Id]=tileBounds;
+   tips.Add((n.Name+" — "+status+"\n"+detail,tileBounds));
   }
   foreach(var tip in tips)c.AddAutoSizeHoverText(tip.Text,CairoFont.WhiteSmallText(),250,tip.Bounds);
   SingleComposer=c.Compose();
