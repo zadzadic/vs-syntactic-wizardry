@@ -70,7 +70,7 @@ public sealed class EffectsRuntime:ModSystem {
    var now=e.Pos.XYZ;double projected=(now.X-m.Last.X)*m.Direction.X+(now.Y-m.Last.Y)*m.Direction.Y+(now.Z-m.Last.Z)*m.Direction.Z;
    m.Remaining=Math.Max(0,m.Remaining-Math.Max(0,projected));m.Blocked=projected<=.025?m.Blocked+1:0;m.Last=now;
    if(server!.World.ElapsedMilliseconds>=m.End||m.Remaining<=.025||m.Blocked>=3){travel.Remove(pair.Key);e.WatchedAttributes.SetLong("swMoveUntil",0);continue;}
-   double speed=Math.Min(.5,m.Remaining/3);Drive(e,m.Direction,speed);Publish(e,m.Direction,speed);
+   double speed=Math.Min(1.0,m.Remaining/3);Drive(e,m.Direction,speed);Publish(e,m.Direction,speed);
   }
  }
  internal void CancelTravel(Entity e){travel.Remove(e.EntityId);e.WatchedAttributes.SetLong("swMoveUntil",0);}
@@ -84,7 +84,7 @@ public sealed class EffectsRuntime:ModSystem {
    foreach(long target in ids.Distinct()){
     if(!world.CanMove(target))continue;var e=server!.World.GetEntityById(target);
     var dir=MoveRules.Direction(area,new Vector3((float)e.Pos.X,(float)e.Pos.Y,(float)e.Pos.Z),pull);
-    travel[target]=new Travel(e,dir,potence){End=milliseconds>0?server.World.ElapsedMilliseconds+milliseconds:long.MaxValue};Drive(e,dir,.5);Publish(e,dir,.5);count++;
+    travel[target]=new Travel(e,dir,potence){End=milliseconds>0?server.World.ElapsedMilliseconds+milliseconds:long.MaxValue};Drive(e,dir,1.0);Publish(e,dir,1.0);count++;
    }
   }
   if(mode!=TargetMode.Entities&&area.DirectEntity==null)count+=Blocks.Launch(owner,area,pull,potence);

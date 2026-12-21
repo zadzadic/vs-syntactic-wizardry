@@ -11,7 +11,7 @@ internal sealed class MoveRuntime(ICoreServerAPI api,System.Func<string,BlockPos
  private sealed class Group(string id,string owner,int dimension,int potence){
   public string Id=id,Owner=owner;public int Dimension=dimension,Potence=potence,Ticks,Rest,GravityTicks=1200;
   public bool Gravity,Repel,NoImpact;public Vector3 Center;
-  public Vector3 Offset,Velocity;public List<Member> Members=new();public List<Member> Stopped=new();public int Expected;
+  public Vector3 Offset,Velocity,DriveDirection;public float Remaining;public List<Member> Members=new();public List<Member> Stopped=new();public int Expected;
  }
  private readonly Dictionary<string,Group> groups=new();
  private readonly CollisionTester collisions=new();
@@ -21,7 +21,7 @@ internal sealed class MoveRuntime(ICoreServerAPI api,System.Func<string,BlockPos
   if(!groups.TryGetValue(id,out var g)){
    g=new(id,a.GetString("swOwner",""),entity.Pos.Dimension,a.GetInt("swPotence",1));
    g.GravityTicks=a.GetInt("swGravityTicks",1200);g.Gravity=a.GetBool("swGravityBlock");g.NoImpact=a.GetBool("swGravityNoImpact")||g.Gravity;g.Repel=a.GetBool("swGravityRepel");g.Center=Read(a,"swGravityCenter");
-   g.Expected=a.GetInt("swCount",1);g.Offset=Read(a,"swOffset");g.Velocity=Read(a,"swVelocity");g.Ticks=a.GetInt("swTicks");groups.Add(id,g);
+   g.Expected=a.GetInt("swCount",1);g.Offset=Read(a,"swOffset");g.Velocity=Read(a,"swVelocity");g.Ticks=a.GetInt("swTicks");g.DriveDirection=Read(a,"swDriveDirection");g.Remaining=a.GetFloat("swMoveRemaining");groups.Add(id,g);
   }
   if(g.Members.Any(m=>m.Entity.EntityId==entity.EntityId))return;
   var member=new Member(entity){Fixed=a.GetBool("swFixed")?Read(a,"swFixedOffset"):null};g.Members.Add(member);if(member.Fixed!=null)g.Stopped.Add(member);
@@ -63,7 +63,7 @@ internal sealed class MoveRuntime(ICoreServerAPI api,System.Func<string,BlockPos
    foreach(var x in chosen){
     var entity=new EntityMovedBlock(x.Block,x.Pos){blockEntityAttributes=x.Data,blockEntityClass=x.Class!};
     entity.Pos.Y=x.Pos.Y;entity.Pos.Dimension=x.Pos.dimension;
-    var a=entity.Attributes;if(gravityCenter is Vector3 field){a.SetInt("swGravityTicks",milliseconds>0?Math.Max(1,(milliseconds+49)/50):1200);a.SetBool("swGravityBlock",true);a.SetBool("swGravityNoImpact",true);a.SetBool("swGravityRepel",repel);Write(a,"swGravityCenter",field);velocity=Vector3.Zero;}a.SetString("swGroup",id);a.SetString("swOwner",ownerId);a.SetInt("swPotence",potence);a.SetInt("swCount",chosen.Count);Write(a,"swVelocity",velocity);
+    var a=entity.Attributes;if(gravityCenter is Vector3 field){a.SetInt("swGravityTicks",milliseconds>0?Math.Max(1,(milliseconds+49)/50):1200);a.SetBool("swGravityBlock",true);a.SetBool("swGravityNoImpact",true);a.SetBool("swGravityRepel",repel);Write(a,"swGravityCenter",field);velocity=Vector3.Zero;}a.SetString("swGroup",id);a.SetString("swOwner",ownerId);a.SetInt("swPotence",potence);a.SetInt("swCount",chosen.Count);Write(a,"swVelocity",velocity);if(gravityCenter==null){Write(a,"swDriveDirection",Vector3.Normalize(velocity));a.SetFloat("swMoveRemaining",(float)MoveRules.Distance(potence));}
     api.World.SpawnEntity(entity);
    }
   }catch{
@@ -106,7 +106,7 @@ internal sealed class MoveRuntime(ICoreServerAPI api,System.Func<string,BlockPos
    // An offline owner's blocks stay preserved rather than bypassing claim checks.
    if(!(ownerOnline?.Invoke(g.Owner)??(api.World.PlayerByUid(g.Owner)!=null)))continue;
    if(g.Gravity){TickGravity(g);continue;}
-   var before=g.Offset;var requested=g.Velocity;var actual=Vector3.Zero;
+   var before=g.Offset;bool driven=g.Remaining>1e-5f;var requested=driven?g.DriveDirection*Math.Min(g.Remaining,(float)MoveRules.BlockImpulse(g.Potence)):g.Velocity;var actual=Vector3.Zero;
    foreach(int axis in new[]{1,0,2}){
     float amount=axis==0?requested.X:axis==1?requested.Y:requested.Z;float moved=0;
     while(Math.Abs(amount-moved)>1e-5){
@@ -139,8 +139,10 @@ internal sealed class MoveRuntime(ICoreServerAPI api,System.Func<string,BlockPos
     }
    }
    g.Offset=before+actual;g.Ticks++;
+   if(driven){float progress=Math.Max(0,Vector3.Dot(actual,g.DriveDirection));g.Remaining=Math.Max(0,g.Remaining-progress);if(progress<1e-5f||g.Members.All(m=>m.Fixed!=null))g.Remaining=0;}
    // Assistance ending never removes momentum or disables airborne contacts.
    g.Velocity=new((Math.Abs(actual.X-requested.X)>1e-4?0:requested.X)*.98f,((Math.Abs(actual.Y-requested.Y)>1e-4?0:requested.Y)-.04f)*.98f,(Math.Abs(actual.Z-requested.Z)>1e-4?0:requested.Z)*.98f);
+   if(driven)g.Velocity=g.Remaining>1e-5f?g.DriveDirection*Math.Min(g.Remaining,(float)MoveRules.BlockImpulse(g.Potence)):Vector3.Zero;
    Contacts(g,g.Offset,Vector3.Zero);
    foreach(var m in g.Members){var p=m.Entity.initialPos;var o=m.Fixed??g.Offset;m.Entity.Pos.SetPos(p.X+.5+o.X,p.Y+o.Y,p.Z+.5+o.Z);m.Entity.Pos.Motion.Set(g.Velocity.X/3,g.Velocity.Y/3,g.Velocity.Z/3);Save(g,m);}
    bool stopped=actual.LengthSquared()<.0016f;g.Rest=stopped?g.Rest+1:0;
@@ -217,7 +219,7 @@ internal sealed class MoveRuntime(ICoreServerAPI api,System.Func<string,BlockPos
   e.Pos.SetPos(next);e.IsTeleport=e is EntityPlayer;
  }
  private static void Save(Group g,Member m){
-  var a=m.Entity.Attributes;a.SetInt("swGravityTicks",g.GravityTicks);a.SetBool("swGravityBlock",g.Gravity);a.SetBool("swGravityNoImpact",g.NoImpact);a.SetBool("swGravityRepel",g.Repel);Write(a,"swGravityCenter",g.Center);a.SetString("swGroup",g.Id);a.SetString("swOwner",g.Owner);a.SetInt("swPotence",g.Potence);a.SetInt("swTicks",g.Ticks);a.SetInt("swCount",g.Members.Count);Write(a,"swOffset",g.Offset);Write(a,"swVelocity",g.Velocity);a.SetBool("swFixed",m.Fixed!=null);if(m.Fixed is Vector3 f)Write(a,"swFixedOffset",f);
+  var a=m.Entity.Attributes;a.SetInt("swGravityTicks",g.GravityTicks);a.SetBool("swGravityBlock",g.Gravity);a.SetBool("swGravityNoImpact",g.NoImpact);a.SetBool("swGravityRepel",g.Repel);Write(a,"swGravityCenter",g.Center);a.SetString("swGroup",g.Id);a.SetString("swOwner",g.Owner);a.SetInt("swPotence",g.Potence);a.SetInt("swTicks",g.Ticks);a.SetInt("swCount",g.Members.Count);Write(a,"swOffset",g.Offset);Write(a,"swVelocity",g.Velocity);Write(a,"swDriveDirection",g.DriveDirection);a.SetFloat("swMoveRemaining",g.Remaining);a.SetBool("swFixed",m.Fixed!=null);if(m.Fixed is Vector3 f)Write(a,"swFixedOffset",f);
  }
  private void Finish(Group g){
   var active=g.Members.Where(m=>m.Fixed==null).ToArray();

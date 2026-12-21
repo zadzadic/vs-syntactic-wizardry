@@ -29,6 +29,6 @@ public static class MoveRules {
   var v=area.DirectEntity!=null?area.Forward:area.Policy switch{VectorPolicy.Radial=>target-area.Origin,VectorPolicy.SurfaceNormal=>area.SurfaceNormal??area.Forward,_=>area.Forward};
   v=SpatialGeometry.Unit(v,SpatialGeometry.Unit(area.Forward,Vector3.UnitY));return pull?-v:v;
  }
- public static double Distance(int potence)=>1.5*Math.Clamp(potence,1,10);
- public static double BlockImpulse(int potence)=>.15*Math.Clamp(potence,1,10);
+ public static double Distance(int potence)=>2.0*Math.Clamp(potence,1,10);
+ public static double BlockImpulse(int potence)=>.30*Math.Clamp(potence,1,10);
 }
