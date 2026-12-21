@@ -53,4 +53,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create v0.0.66-axialcore --target "$GITHUB_SHA" --title "Vintage Story v0.66" --notes "Regenerate whole Mana per second based on maximum Mana divided by 100." --prerelease dist/vs_syntactic_wizardry_0.66-mod.zip dist/vs_syntactic_wizardry_0.66-development.zip
+          tag="v0.0.66-axialcore"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            git push origin "$GITHUB_SHA:refs/tags/$tag" --force
+            gh release upload "$tag" --clobber dist/vs_syntactic_wizardry_0.66-mod.zip dist/vs_syntactic_wizardry_0.66-development.zip
+            gh release edit "$tag" --notes "Update Light ingredient to powdered sulfur."
+          else
+            gh release create "$tag" --target "$GITHUB_SHA" --title "Vintage Story v0.66" --notes "Update Light ingredient to powdered sulfur." --prerelease dist/vs_syntactic_wizardry_0.66-mod.zip dist/vs_syntactic_wizardry_0.66-development.zip
+          fi
