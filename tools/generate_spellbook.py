@@ -28,3 +28,7 @@ def pixel(x,y):
 raw=b"".join(bytes([0])+b"".join(bytes(pixel(x,y)) for x in range(16)) for y in range(16))
 def chunk(k,d):return struct.pack(">I",len(d))+k+d+struct.pack(">I",zlib.crc32(k+d)&0xffffffff)
 p.write_bytes(bytes.fromhex("89504e470d0a1a0a")+chunk(b"IHDR",struct.pack(">IIBBBBB",16,16,8,6,0,0,0))+chunk(b"IDAT",zlib.compress(raw))+chunk(b"IEND",b""))
+
+for name,color in [("gold",(211,168,62,255)),("paper",(224,209,171,255))]:
+ raw=b"".join(bytes([0])+bytes(color)*16 for _ in range(16))
+ (p.parent/("spellbook-"+name+".png")).write_bytes(bytes.fromhex("89504e470d0a1a0a")+chunk(b"IHDR",struct.pack(">IIBBBBB",16,16,8,6,0,0,0))+chunk(b"IDAT",zlib.compress(raw))+chunk(b"IEND",b""))

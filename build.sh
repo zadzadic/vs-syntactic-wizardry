@@ -29,17 +29,18 @@ mkdir -p dist
 python3 - <<'PY'
 import pathlib,zipfile
 p=pathlib.Path('.')
-with zipfile.ZipFile('dist/vs_syntactic_wizardry_0.88-mod.zip','w',zipfile.ZIP_DEFLATED) as z:
+with zipfile.ZipFile('dist/vs_syntactic_wizardry_0.89-mod.zip','w',zipfile.ZIP_DEFLATED) as z:
  for f in [p/'modinfo.json',*sorted(p.glob('assets/**/*'))]:
   if f.is_file():z.write(f,f.as_posix())
  z.write('bin/Release/net10.0/SyntacticWizardry.dll','SyntacticWizardry.dll')
-with zipfile.ZipFile('dist/vs_syntactic_wizardry_0.88-mod.zip') as z:
+with zipfile.ZipFile('dist/vs_syntactic_wizardry_0.89-mod.zip') as z:
  import json
  assert z.testzip() is None
  import hashlib
  expected={line.split('  ',1)[1]:line.split('  ',1)[0] for line in pathlib.Path('tools/v076-assets.sha256').read_text().splitlines()}
  actual={name:hashlib.sha256(z.read(name)).hexdigest() for name in z.namelist() if name.startswith('assets/') and not name.endswith('/')}
  changed={'assets/syntacticwizardry/lang/en.json','assets/syntacticwizardry/itemtypes/spellbook.json','assets/syntacticwizardry/recipes/grid/spellbook.json','assets/syntacticwizardry/textures/item/spellbook.png'}
+ changed.update({'assets/syntacticwizardry/shapes/item/spellbook.json','assets/syntacticwizardry/textures/item/spellbook-gold.png','assets/syntacticwizardry/textures/item/spellbook-paper.png'})
  assert changed <= actual.keys()
  actual={k:v for k,v in actual.items() if k not in changed}
  expected={k:v for k,v in expected.items() if k not in changed}

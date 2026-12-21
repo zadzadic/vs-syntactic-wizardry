@@ -1,12 +1,23 @@
 {
   "code": "spellbook",
   "maxstacksize": 1,
-  "texture": {
-    "base": "syntacticwizardry:item/spellbook"
-  },
   "creativeinventory": {
     "general": [
       "*"
     ]
+  },
+  "shape": {
+    "base": "syntacticwizardry:item/spellbook"
+  },
+  "textures": {
+    "cover": {
+      "base": "syntacticwizardry:item/spellbook"
+    },
+    "gold": {
+      "base": "syntacticwizardry:item/spellbook-gold"
+    },
+    "paper": {
+      "base": "syntacticwizardry:item/spellbook-paper"
+    }
   }
 }
