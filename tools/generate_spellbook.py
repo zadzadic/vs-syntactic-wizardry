@@ -71,11 +71,34 @@ item = {"code":"spellbook","class":"WizardrySpellbook","maxstacksize":1,
         "textures":{"cover":{"base":"game:item/lore/normal-purple"}}}
 for key in ("guiTransform", "tpHandTransform", "groundTransform"):
     item[key] = copy.deepcopy(native[key])
-# Keep vanilla grip orientation, origin and translation. Only enlarge the book.
-item["tpHandTransform"]["scale"] *= 2
-# Vanilla books use the default first-person transform.
-item["fpHandTransform"] = copy.deepcopy(native.get("fpHandTransform", {}))
-item["fpHandTransform"]["scale"] = item["fpHandTransform"].get("scale", 1) * 2
+# The 1.22.7 EntityShapeRenderer.RenderItem uses (after the hand pose):
+# T(origin) * S(scale) * T(attachmentPos / 16 + translation) * R * T(-origin).
+# Both vanilla player hand attachment positions are zero. Scaling the item
+# around its hand attachment therefore requires compensating its translation,
+# not simply doubling scale (which moved v0.93 by -origin).
+def enlarge_in_hand(transform, factor):
+    scaled = copy.deepcopy(transform)
+    old_scale = transform["scale"]
+    scaled["scale"] = old_scale * factor
+    for a in "xyz":
+        origin = transform["origin"][a]
+        old_translation = transform["translation"][a]
+        scaled["translation"][a] = old_translation + (factor - 1) * origin / scaled["scale"]
+        # Compare transformed samples in hand-space before/after scaling.
+        # q is any rotated model point relative to the model origin; this
+        # verifies the identity independently of rotation or animation pose.
+        for q in (-0.5, 0.0, 0.5):
+            before = origin + old_scale * (old_translation + q)
+            after = origin + scaled["scale"] * (scaled["translation"][a] + q)
+            assert abs(after - factor * before) < 1e-9
+    return scaled
+
+item["tpHandTransform"] = enlarge_in_hand(native["tpHandTransform"], 2)
+# The actual player held-item renderer selects tpHandTransform in both
+# camera modes. Do not replace the vanilla legacy FP transform with a
+# scale-only definition; leave the game's default intact when unspecified.
+if "fpHandTransform" in native:
+    item["fpHandTransform"] = copy.deepcopy(native["fpHandTransform"])
 write_asset(itempath, item)
 variants = copy.deepcopy(item)
 variants["code"] = "spellbook-colored"
@@ -94,7 +117,7 @@ for prefix, palette in (("book", colors), ("lore-book", lore_colors)):
 write_asset(out / "recipes/grid/spellbook.json", recipes)
 assert len({r["ingredients"]["B"]["code"] for r in recipes}) == len(recipes)
 assert all(r["output"]["code"].endswith(r["ingredients"]["B"]["code"].split("book-",1)[1]) for r in recipes)
-print(f"Spellbook: native shape {native['shape']['base']}, {len(colors)} colours, {len(recipes)} exact recipes, native hand transform {item['tpHandTransform']}")
+print(f"Spellbook: native shape {native['shape']['base']}, {len(colors)} colours, {len(recipes)} exact recipes, hand-anchored 2x transform {item['tpHandTransform']}")
 
 # Retain the old packaged textures for compatibility; gold is used by trim.
 p=out/"textures/item/spellbook.png"
@@ -113,3 +136,4 @@ for name,color in [("gold",(211,168,62,255)),("paper",(224,209,171,255))]:
  raw=b"".join(bytes([0])+bytes(color)*16 for _ in range(16))
  (p.parent/("spellbook-"+name+".png")).write_bytes(bytes.fromhex("89504e470d0a1a0a")+chunk(b"IHDR",struct.pack(">IIBBBBB",16,16,8,6,0,0,0))+chunk(b"IDAT",zlib.compress(raw))+chunk(b"IEND",b""))
 
+# Hand alignment regression checked by enlarge_in_hand during every build.
