@@ -35,30 +35,30 @@ jobs:
       - name: Compile and package
         run: bash build.sh
       - name: Package development source
-        run: git archive --format=zip --output=dist/vs_syntactic_wizardry_0.78-development.zip HEAD
+        run: git archive --format=zip --output=dist/vs_syntactic_wizardry_0.79-development.zip HEAD
       - name: Upload development source
         uses: actions/upload-artifact@v4
         with:
-          name: vs_syntactic_wizardry_0.78-development
-          path: dist/vs_syntactic_wizardry_0.78-development.zip
+          name: vs_syntactic_wizardry_0.79-development
+          path: dist/vs_syntactic_wizardry_0.79-development.zip
           if-no-files-found: error
       - name: Upload installable mod
         uses: actions/upload-artifact@v4
         with:
-          name: vs_syntactic_wizardry_0.78-mod
-          path: dist/vs_syntactic_wizardry_0.78-mod.zip
+          name: vs_syntactic_wizardry_0.79-mod
+          path: dist/vs_syntactic_wizardry_0.79-mod.zip
           if-no-files-found: error
       - name: Publish direct installable ZIP
         if: github.event_name == 'push' && github.ref == 'refs/heads/axialcore'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          tag="v0.0.78-axialcore"
+          tag="v0.0.79-axialcore"
           if gh release view "$tag" >/dev/null 2>&1; then
             git push origin "$GITHUB_SHA:refs/tags/$tag" --force
-            gh release upload "$tag" --clobber dist/vs_syntactic_wizardry_0.78-mod.zip dist/vs_syntactic_wizardry_0.78-development.zip
-            gh release edit "$tag" --notes "Rebuild from v0.76 with native research tabs and unchanged assets."
+            gh release upload "$tag" --clobber dist/vs_syntactic_wizardry_0.79-mod.zip dist/vs_syntactic_wizardry_0.79-development.zip
+            gh release edit "$tag" --notes "Arrange Axial Core tabs as prerequisite trees with smaller icons and native connecting lines."
           else
-            gh release create "$tag" --target "$GITHUB_SHA" --title "Vintage Story v0.78" --notes "Rebuild from v0.76 with native research tabs and unchanged assets." --prerelease dist/vs_syntactic_wizardry_0.78-mod.zip dist/vs_syntactic_wizardry_0.78-development.zip
+            gh release create "$tag" --target "$GITHUB_SHA" --title "Vintage Story v0.79" --notes "Arrange Axial Core tabs as prerequisite trees with smaller icons and native connecting lines." --prerelease dist/vs_syntactic_wizardry_0.79-mod.zip dist/vs_syntactic_wizardry_0.79-development.zip
           fi
 
