@@ -9,7 +9,9 @@ internal sealed class Editor:GuiDialog {
  private readonly Dictionary<string,ElementBounds> palette=new();
  private string? dragged;private int source=-1,drop=-1,startX,startY;private bool moving;
  private GuiComposer? ghost;
- public override string ToggleKeyCombinationCode=>"sw-editor";
+ public override string ToggleKeyCombinationCode=>null!;
+ public override bool UnregisterOnClose=>true;
+ internal bool IsScribing=>state.Scribe;
  public Editor(ICoreClientAPI api,State s,Action<Request> send):base(api){state=s;this.send=send;try{spell=WizardryMod.Engine.Decode(s.SpellJson);}catch{spell=new Spell{Name="Untitled"};}name=spell.Name;Build();}
  private static ElementBounds B(double x,double y,double w,double h)=>ElementBounds.Fixed(x,y,w,h);
  private static string Title(string id)=>id=="temporary_block"?"Temp. Block":id=="storage"?"Storage":char.ToUpperInvariant(id[0])+id.Substring(1);

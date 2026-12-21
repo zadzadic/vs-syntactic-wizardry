@@ -56,10 +56,43 @@ public sealed class WizardryMod:ModSystem {
  private static string Read(ItemSlot s)=>s.Itemstack?.Attributes.GetString(Key+"spell")??"";
  private void Reply(IServerPlayer p,string message){var slot=Slot(p);snet.SendPacket(new State{SpellJson=IsWand(slot)?Read(slot):"",Revision=IsWand(slot)?Rev(slot):0,Mana=Mana(p),MaxMana=MaxMana(p),Message=message},p);}
  private readonly Dictionary<string,ScribingDesk> scribing=new();
+ internal void RequestDesk(BlockPos pos)=>cnet.SendPacket(new Request{Action="desk-interact",DeskPosition=new[]{pos.X,pos.Y,pos.Z,pos.dimension}});
+ private bool NearDeskPart(IServerPlayer p,BlockPos pos){
+  var e=p.Entity.Pos;var access=server.World.BlockAccessor;
+  if(pos.dimension!=e.Dimension||!access.IsValidPos(pos)||access.GetChunkAtBlockPos(pos)==null)return false;
+  double dx=e.X-Math.Clamp(e.X,(double)pos.X,pos.X+1.0);
+  double dy=e.Y-Math.Clamp(e.Y,(double)pos.Y,pos.Y+1.0);
+  double dz=e.Z-Math.Clamp(e.Z,(double)pos.Z,pos.Z+1.0);
+  return dx*dx+dy*dy+dz*dz<25;
+ }
+ private bool DeskParts(IServerPlayer p,BlockPos root,out BlockPos other){
+  other=root;
+  var access=server.World.BlockAccessor;
+  if(!access.IsValidPos(root)||access.GetChunkAtBlockPos(root)==null||
+     access.GetBlock(root) is not BlockDesk left||left.Part!="left")return false;
+  other=left.Other(root);
+  return access.IsValidPos(other)&&access.GetChunkAtBlockPos(other)!=null&&
+   access.GetBlock(other) is BlockDesk right&&right.Part=="right"&&right.Facing==left.Facing&&right.Root(other).Equals(root)&&
+   (NearDeskPart(p,root)||NearDeskPart(p,other));
+ }
+ private void DeskNotice(IServerPlayer p,string message)=>p.SendMessage(0,message,EnumChatType.Notification);
+ private void HandleDesk(IServerPlayer p,Request r){
+  var coords=r.DeskPosition;
+  if(coords==null||coords.Length!=4||coords[3]!=p.Entity.Pos.Dimension){DeskNotice(p,"Invalid Antique Desk selection.");return;}
+  var pos=new BlockPos(coords[0],coords[1],coords[2],coords[3]);
+  var access=server.World.BlockAccessor;
+  if(!NearDeskPart(p,pos)||access.GetBlock(pos) is not BlockDesk part){DeskNotice(p,"Antique Desk unavailable. Move closer.");return;}
+  var root=part.Root(pos);
+  if(!DeskParts(p,root,out var other)||access.GetBlockEntity(root) is not ScribingDesk desk){DeskNotice(p,"Antique Desk incomplete or unavailable.");return;}
+  if(!server.World.Claims.TryAccess(p,root,EnumBlockAccessFlags.Use)||!server.World.Claims.TryAccess(p,other,EnumBlockAccessFlags.Use)){DeskNotice(p,"You do not have permission to use this Antique Desk.");return;}
+  desk.Interact(p,part.Part=="left");
+ }
  internal void OpenScribe(IServerPlayer p,ScribingDesk desk){scribing[p.PlayerUID]=desk;snet.SendPacket(new State{Scribe=true,Message="Scribing editor loaded.",Mana=Mana(p),MaxMana=MaxMana(p)},p);}
  private void HandleScribe(IServerPlayer p,Request r){
   string message="Desk unavailable.";
-  if(scribing.TryGetValue(p.PlayerUID,out var desk)&&ReferenceEquals(server.World.BlockAccessor.GetBlockEntity(desk.Pos),desk)&&p.Entity.Pos.Dimension==desk.Pos.dimension&&p.Entity.Pos.XYZ.DistanceTo(desk.Pos.ToVec3d())<5&&server.World.Claims.TryAccess(p,desk.Pos,EnumBlockAccessFlags.Use)){
+  if(scribing.TryGetValue(p.PlayerUID,out var desk)&&desk.Pos.dimension==p.Entity.Pos.Dimension&&DeskParts(p,desk.Pos,out var other)&&
+     ReferenceEquals(server.World.BlockAccessor.GetBlockEntity(desk.Pos),desk)&&
+     server.World.Claims.TryAccess(p,desk.Pos,EnumBlockAccessFlags.Use)&&server.World.Claims.TryAccess(p,other,EnumBlockAccessFlags.Use)){
    try{var spell=Engine.Decode(r.SpellJson);message=!Research.Allowed(p.Entity.WatchedAttributes,spell)?"Spell contains locked components.":desk.Scribe(p,Engine.Encode(spell))?"Spell scribed.":"Missing materials or inventory space.";}catch(Exception ex) when(ex is FormatException or System.Text.Json.JsonException){message="Invalid spell: "+ex.Message;}
   }
   snet.SendPacket(new State{Scribe=true,Message=message,Mana=Mana(p),MaxMana=MaxMana(p)},p);
@@ -137,13 +170,13 @@ public sealed class WizardryMod:ModSystem {
   ResearchReply(p,n.Name+" — Level "+(rank+1)+" (1 Insight spent).");
  }
  internal void GrantLore(IServerPlayer p,float amount){var a=p.Entity.WatchedAttributes;if(amount<=0||!a.GetBool(UnlockKey))return;float lore=Research.Lore(a)+amount;int level=Research.Level(a),insight=Research.Insight(a);while(lore>=100*(level+1)){lore-=100*(level+1);level++;insight++;}a.SetFloat(Key+"lore",lore);a.SetInt(Key+"level",level);a.SetInt(Key+"insight",insight);foreach(var k in new[]{"lore","level","insight"})a.MarkPathDirty(Key+k);Ensure(p);}
- private void Handle(IServerPlayer p,Request r){if(p.Entity==null||!p.Entity.Alive)return;long now=server.World.ElapsedMilliseconds;if(nextRequest.GetValueOrDefault(p.PlayerUID)>now){if(r.Action=="research")ResearchReply(p,"Please wait before researching again.");return;}nextRequest[p.PlayerUID]=now+150;if(r.Action=="scribe"){HandleScribe(p,r);return;}if(r.Action=="research"){BuyResearch(p,r);return;}var slot=Slot(p);if(!IsWand(slot)){Reply(p,"Hold a Wizardry Wand first.");return;}if(r.Action=="load"){Reply(p,"Editor loaded.");return;}if(r.Action!="save")return;if(r.Revision!=Rev(slot)){Reply(p,"Wand changed; reopen editor.");return;}try{var spell=Engine.Decode(r.SpellJson);if(!Research.Allowed(p.Entity.WatchedAttributes,spell)){Reply(p,"Spell contains locked components.");return;}slot.Itemstack!.Attributes.SetString(Key+"spell",Engine.Encode(spell));slot.Itemstack.Attributes.SetLong(Key+"revision",Rev(slot)+1);slot.MarkDirty();Reply(p,"Written spell saved to wand.");}catch(Exception ex) when(ex is FormatException or System.Text.Json.JsonException){Reply(p,"Invalid spell: "+ex.Message);}}
+ private void Handle(IServerPlayer p,Request r){if(p.Entity==null||!p.Entity.Alive)return;long now=server.World.ElapsedMilliseconds;if(nextRequest.GetValueOrDefault(p.PlayerUID)>now){if(r.Action=="research")ResearchReply(p,"Please wait before researching again.");return;}nextRequest[p.PlayerUID]=now+150;if(r.Action=="desk-interact"){HandleDesk(p,r);return;}if(r.Action=="scribe"){HandleScribe(p,r);return;}if(r.Action=="research"){BuyResearch(p,r);return;}var slot=Slot(p);if(!IsWand(slot)){Reply(p,"Hold a Wizardry Wand first.");return;}if(r.Action=="load"){Reply(p,"Editor loaded.");return;}if(r.Action!="save")return;if(r.Revision!=Rev(slot)){Reply(p,"Wand changed; reopen editor.");return;}try{var spell=Engine.Decode(r.SpellJson);if(!Research.Allowed(p.Entity.WatchedAttributes,spell)){Reply(p,"Spell contains locked components.");return;}slot.Itemstack!.Attributes.SetString(Key+"spell",Engine.Encode(spell));slot.Itemstack.Attributes.SetLong(Key+"revision",Rev(slot)+1);slot.MarkDirty();Reply(p,"Written spell saved to wand.");}catch(Exception ex) when(ex is FormatException or System.Text.Json.JsonException){Reply(p,"Invalid spell: "+ex.Message);}}
  public void Cast(IServerPlayer p,ItemSlot slot,long selectedTarget=0){if(!p.Entity.Alive||slot.Itemstack?.Collectible is not WizardryWand||slot!=Slot(p))return;long now=server.World.ElapsedMilliseconds;if(nextCast.GetValueOrDefault(p.PlayerUID)>now)return;Spell spell;try{spell=Engine.Decode(Read(slot));}catch(Exception ex) when(ex is FormatException or System.Text.Json.JsonException){Reply(p,"No valid spell. Press J to create one.");return;}bool creative=p.WorldData.CurrentGameMode==EnumGameMode.Creative;float cost=creative?0:Research.Cost(p.Entity.WatchedAttributes,spell);if(!creative&&Mana(p)<cost){Reply(p,$"Not enough Mana: need {cost:0.##}.");return;}nextCast[p.PlayerUID]=now+config.CooldownMs;if(!creative){SetMana(p,Mana(p)-cost);GrantLore(p,cost);}StopChannel(p);ChannelSession? session=null;if(spell.Cells.Any(c=>c.Id=="channel")){session=new(slot,slot.Itemstack!,p.Entity.Pos.Dimension,now+1000);channels[p.PlayerUID]=session;}var world=new WorldAdapter(server,p,false,(ctx,effect)=>{if(session==null||!channels.TryGetValue(p.PlayerUID,out var current)||!ReferenceEquals(current,session)||session.Refresh.Count>=25)return;var frozen=DurationRules.Freeze(ctx,Engine);session.Refresh.Add(()=>effect.Apply(frozen));},selectedTarget);var area=new HashSet<Voxel>();int hits=Engine.Execute(world,spell,world.Root(),r=>area.UnionWith(r.Voxels));snet.SendPacket(new AreaOutline{LifetimeMs=Engine.OutlineMilliseconds(spell),Voxels=area.SelectMany(v=>new[]{v.X,v.Y,v.Z}).ToArray()},p);server.World.PlaySoundAt(new AssetLocation("game:sounds/effect/collect"),p.Entity,null,false,16,0.6f);string result=spell.Cells.Any(c=>c.Id=="missile")?$"{hits} delivery launched":spell.Cells.Any(c=>c.Id=="chain")?$"{hits} chain launched":spell.Cells.Any(c=>c.Id=="rune")?(hits>0?$"{hits} rune(s) placed":"Rune placement failed; aim at a block top within 30 m"):$"{hits} hit(s)";Reply(p,creative?$"{spell.Name}: {result}, Creative cast.":$"{spell.Name}: {result}, {cost:0.##} Mana.");}
  internal void Delivered(IPlayer owner,Spell spell,IReadOnlySet<Voxel> area,int hits){
   if(owner is not IServerPlayer player||player.ConnectionState!=EnumClientState.Playing||!ReferenceEquals(server.World.PlayerByUid(player.PlayerUID),player))return;
   if(area.Count>0)snet.SendPacket(new AreaOutline{LifetimeMs=Engine.OutlineMilliseconds(spell),Voxels=area.SelectMany(v=>new[]{v.X,v.Y,v.Z}).ToArray()},player);
  }
- private void Receive(State s){if(s.Research){ResearchFeedback=s.Message;ResearchFeedbackVersion++;client.ShowChatMessage("[Wizardry] "+s.Message);return;}client.ShowChatMessage($"[Wizardry] {s.Message} Mana {s.Mana:0.##}/{s.MaxMana:0.##}");if(s.Scribe&&s.Message=="Scribing editor loaded."){openPending=false;editor?.TryClose();editor?.Dispose();editor=new Editor(client,s,r=>cnet.SendPacket(r));editor.TryOpen();return;}if(openPending){openPending=false;if(s.Message!="Editor loaded.")return;editor?.Dispose();editor=new Editor(client,s,r=>cnet.SendPacket(r));editor.TryOpen();}else if(editor?.IsOpened()==true)editor.Update(s);}
+ private void Receive(State s){if(s.Research){ResearchFeedback=s.Message;ResearchFeedbackVersion++;client.ShowChatMessage("[Wizardry] "+s.Message);return;}client.ShowChatMessage($"[Wizardry] {s.Message} Mana {s.Mana:0.##}/{s.MaxMana:0.##}");if(s.Scribe&&s.Message=="Scribing editor loaded."){openPending=false;editor?.TryClose();editor?.Dispose();editor=new Editor(client,s,r=>cnet.SendPacket(r));editor.TryOpen();return;}if(openPending){openPending=false;if(s.Message!="Editor loaded.")return;editor?.Dispose();editor=new Editor(client,s,r=>cnet.SendPacket(r));editor.TryOpen();}else if(editor?.IsOpened()==true&&editor.IsScribing==s.Scribe)editor.Update(s);}
  public override void Dispose(){if(server!=null){server.Event.PlayerJoin-=Join;server.Event.PlayerDisconnect-=Disconnect;server.Event.UnregisterGameTickListener(tick);}if(client!=null&&areaRenderer!=null)client.Event.UnregisterRenderer(areaRenderer,EnumRenderStage.AfterFinalComposition);if(client!=null&&manaHud!=null)client.Event.UnregisterRenderer(manaHud,EnumRenderStage.Ortho);BookLore.Uninstall(this);manaHud?.Dispose();areaRenderer?.Dispose();editor?.Dispose();base.Dispose();}
 }
 public class WizardryWand:Item {

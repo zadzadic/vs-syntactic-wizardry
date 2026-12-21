@@ -5,10 +5,11 @@ using Vintagestory.API.Datastructures;
 using Vintagestory.API.MathTools;
 namespace SyntacticWizardry.Game;
 public sealed class BlockDesk : Block {
+ public override void OnLoaded(ICoreAPI api){base.OnLoaded(api);PlacedPriorityInteract=true;}
  string Wood => Variant["wood"];
  internal BlockPos Root(BlockPos pos)=>Part=="left"?pos.Copy():pos.AddCopy(Right(Facing).Opposite);
  internal BlockPos Other(BlockPos root)=>root.AddCopy(Right(Facing));
- string Part => Code.Path.Split('-')[1];
+ internal string Part => Code.Path.Split('-')[1];
  internal string Facing => Code.Path.Split('-')[2];
  Block? Find(IWorldAccessor world,string part,string facing) => world.GetBlock(new AssetLocation(Code.Domain,$"desk-{part}-{facing}-{Wood}"));
  static BlockFacing Right(string facing) => facing switch {"north"=>BlockFacing.EAST,"east"=>BlockFacing.SOUTH,"south"=>BlockFacing.WEST,_=>BlockFacing.NORTH};
@@ -30,10 +31,10 @@ public sealed class BlockDesk : Block {
   base.OnBlockRemoved(world,pos);
  }
  public override bool OnBlockInteractStart(IWorldAccessor world,IPlayer byPlayer,BlockSelection sel){
-  if(world.Side!=EnumAppSide.Server)return true;
-  var root=Root(sel.Position);
-  if(!world.Claims.TryAccess(byPlayer,root,EnumBlockAccessFlags.Use)||!world.Claims.TryAccess(byPlayer,Other(root),EnumBlockAccessFlags.Use))return true;
-  if(world.BlockAccessor.GetBlockEntity(root) is ScribingDesk desk && byPlayer is IServerPlayer p)desk.Interact(p,Part=="left");
+  // The client sends one explicit interaction. The corresponding vanilla
+  // server event must not process it a second time (inventory transfers).
+  if(world.Api is ICoreClientAPI capi&&byPlayer.PlayerUID==capi.World.Player.PlayerUID)
+   capi.ModLoader.GetModSystem<WizardryMod>().RequestDesk(sel.Position);
   return true;
  }
  public override string GetPlacedBlockInfo(IWorldAccessor world,BlockPos pos,IPlayer player)=>world.BlockAccessor.GetBlockEntity(Root(pos)) is ScribingDesk desk?desk.Info:base.GetPlacedBlockInfo(world,pos,player);
@@ -92,16 +93,19 @@ public sealed class ScribingDesk:BlockEntity {
   string code=slot.Itemstack?.Collectible.Code.ToString()??"";
   if(code=="game:paper-parchment" && slot.Itemstack!.Attributes.GetString("text","")=="" && slot.Itemstack.Attributes.GetString("title","")==""){
    int count=Math.Min(slot.Itemstack.StackSize,slot.Itemstack.Collectible.MaxStackSize-(parchment?.StackSize??0));
-   if(count>0){var taken=slot.TakeOut(count);if(parchment==null)parchment=taken;else parchment.StackSize+=count;slot.MarkDirty();MarkDirty(true);}return;
+   if(count>0){var taken=slot.TakeOut(count);if(parchment==null)parchment=taken;else parchment.StackSize+=count;slot.MarkDirty();MarkDirty(true);p.SendMessage(0,"Parchment placed on the Antique Desk.",EnumChatType.Notification);}
+   else p.SendMessage(0,"The Desk already has a full stack of parchment.",EnumChatType.Notification);return;
   }
   if(code=="game:quillandink"||code=="game:inkandquill"||code=="game:quill"){
-   if(ink==null){ink=slot.TakeOut(1);slot.MarkDirty();MarkDirty(true);}return;
+   if(ink==null){ink=slot.TakeOut(1);slot.MarkDirty();MarkDirty(true);p.SendMessage(0,"Ink and quill placed on the Antique Desk.",EnumChatType.Notification);}
+   else p.SendMessage(0,"The Desk already has ink and quill.",EnumChatType.Notification);return;
   }
   if(slot.Empty&&p.Entity.Controls.Sneak){
    var stack=left?parchment:ink;
    if(stack!=null&&p.InventoryManager.TryGiveItemstack(stack.Clone(),true)){if(left)parchment=null;else ink=null;MarkDirty(true);}return;
   }
   if(Ready)Api.ModLoader.GetModSystem<WizardryMod>().OpenScribe(p,this);
+  else p.SendMessage(0,"Place blank parchment and quill and ink on the Antique Desk first.",EnumChatType.Notification);
  }
  internal bool Scribe(IServerPlayer p,string json){
   if(!Ready)return false;
