@@ -28,7 +28,7 @@ public sealed class WizardryMod:ModSystem {
   if(recipient is EntityPlayer ep&&ep.Player is IServerPlayer p){float before=Mana(p);SetMana(p,before+amount);return Mana(p)-before;}
   var a=recipient.WatchedAttributes;float old=Math.Clamp(a.GetFloat(Key+"mana"),0,config.MaxMana);float next=Math.Clamp(old+amount,0,config.MaxMana);a.SetFloat(Key+"mana",next);a.MarkPathDirty(Key+"mana");return next-old;
  }
- private void Regen(float dt){foreach(var p in server.World.AllOnlinePlayers.OfType<IServerPlayer>())if(p.Entity.Alive)SetMana(p,Mana(p)+config.RegenPerSecond);}
+ private void Regen(float dt){foreach(var p in server.World.AllOnlinePlayers.OfType<IServerPlayer>())if(p.Entity.Alive)SetMana(p,Mana(p)+MathF.Floor(MaxMana(p)/100f));}
  private static ItemSlot Slot(IServerPlayer p)=>p.InventoryManager.ActiveHotbarSlot;
  private static bool IsWand(ItemSlot s)=>s.Itemstack?.Collectible is WizardryWand and not WrittenSpell;
  private static long Rev(ItemSlot s)=>s.Itemstack?.Attributes.GetLong(Key+"revision")??0;
