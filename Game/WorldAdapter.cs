@@ -11,7 +11,7 @@ internal sealed class WorldAdapter(ICoreAPI api,IPlayer player,bool includeOwner
  private EntityPlayer Owner=>player.Entity;
  private static Vector3 V(Vec3d p)=>new((float)p.X,(float)p.Y,(float)p.Z);
  public ShapeResolution Root(){var p=Owner.Pos.XYZ.Add(Owner.LocalEyePos);var end=Owner.Pos.GetViewVector();return new(V(p),new Vector3(end.X,end.Y,end.Z),Vector3.UnitY,null,new HashSet<Voxel>(),null);}
- // Touch always resolves from the caster's eyes, with a fixed two-metre reach.
+ // Touch always resolves from the caster's eyes, with a fixed five-metre reach.
  public ShapeResolution? Touch(ShapeResolution parent,TargetMode mode)=>DeliveryTrace.Trace(api,player,Root(),mode,DeliveryRules.TouchReach,true,false)?.Resolution;
  public ShapeResolution? MissilePreview(ShapeResolution parent,bool inward)=>DeliveryTrace.Trace(api,player,parent,TargetMode.All,DeliveryRules.MissileRange,false,inward)?.Resolution;
  public bool LaunchMissile(SyntacticWizardry.Core.ExecutionContext context,Action<ShapeResolution> impact)=>api.ModLoader.GetModSystem<DeliveryRuntime>().Launch(player,context,impact);
