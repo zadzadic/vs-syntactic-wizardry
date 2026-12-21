@@ -19,7 +19,7 @@ internal static class BookLore {
   if(randomMethod!=null)harmony.Patch(randomMethod,postfix:new HarmonyMethod(typeof(BookLore),nameof(ReadRandom)));
  }
  internal static void Uninstall(WizardryMod owner){if(mod!=owner)return;new Harmony(PatchId).UnpatchAll(PatchId);mod=null;}
- public static void Read(ItemSlot __0,EntityAgent __1,bool __4,ref EnumHandHandling __5){if(__0.Itemstack?.Collectible is Vintagestory.GameContent.ItemRandomLore)return;Award(__0,__1,__5,false);}
+ public static void Read(ItemSlot __0,EntityAgent __1,bool __4,ref EnumHandHandling __5){if(__0.Itemstack?.Collectible.GetType().FullName=="Vintagestory.GameContent.ItemRandomLore")return;Award(__0,__1,__5,false);}
  public static void ReadRandom(ItemSlot __0,EntityAgent __1,ref EnumHandHandling __5){Award(__0,__1,__5,true);}
  private static void Award(ItemSlot slot,EntityAgent byEntity,EnumHandHandling handling,bool random){
   if(mod==null||byEntity.World.Side!=EnumAppSide.Server||byEntity is not EntityPlayer ep||ep.Player is not IServerPlayer p||(!random&&byEntity.Controls.ShiftKey)||handling!=EnumHandHandling.PreventDefault||slot.Itemstack is not ItemStack stack)return;
