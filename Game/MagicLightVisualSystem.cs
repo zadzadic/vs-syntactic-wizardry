@@ -34,7 +34,7 @@ public sealed class MagicLightVisualSystem:ModSystem,IRenderer {
    program.Use();program.UniformMatrix("projectionMatrix",api.Render.CurrentProjectionMatrix);
    foreach(var light in snapshot){
     if(!light.Alive||light.Pos.Dimension!=viewer.Dimension)continue;
-    float x=(float)(light.Pos.X-viewer.X),y=(float)(light.Pos.Y+.175-viewer.Y),z=(float)(light.Pos.Z-viewer.Z);
+    float x=(float)(light.Pos.X-viewer.X),y=(float)(light.Pos.Y+.425-viewer.Y),z=(float)(light.Pos.Z-viewer.Z);
     if(x*x+y*y+z*z>RenderRange*RenderRange)continue;
     float pulse=.5f+.5f*MathF.Sin((float)(api.World.ElapsedMilliseconds%3000)*MathF.Tau/3000f);
     matrix.Identity();matrix.Translate(x,y,z);matrix.ReverseMul(api.Render.CameraMatrixOriginf);

@@ -16,11 +16,11 @@
     "behaviors": []
   },
   "collisionBoxSize": {
-    "x": 0.35,
-    "y": 0.35
+    "x": 0.85,
+    "y": 0.85
   },
   "selectionBoxSize": {
-    "x": 0.35,
-    "y": 0.35
+    "x": 0.85,
+    "y": 0.85
   }
 }

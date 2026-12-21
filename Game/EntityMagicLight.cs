@@ -17,7 +17,7 @@ public sealed class EntityMagicLight:Entity,IPointLight {
  public override bool ReceiveDamage(DamageSource damageSource,float damage){if(Permanent&&damage>0&&Api.Side==EnumAppSide.Server){Die(EnumDespawnReason.Removed);return true;}return false;}
  public override bool ApplyGravity=>false;
  public override void Initialize(EntityProperties properties,ICoreAPI api,long chunkIndex){
-  base.Initialize(properties,api,chunkIndex);if(Permanent){SetCollisionBox(.35f,.35f);SetSelectionBox(.35f,.35f);IsRendered=true;}lightPos.Set(Pos.X,Pos.Y,Pos.Z);
+  base.Initialize(properties,api,chunkIndex);if(Permanent){SetCollisionBox(.85f,.85f);SetSelectionBox(.85f,.85f);IsRendered=true;}lightPos.Set(Pos.X,Pos.Y,Pos.Z);
   if(api is ICoreClientAPI client){client.Render.AddPointLight(this);if(Code.Path=="magiclightpermanent")client.ModLoader.GetModSystem<MagicLightVisualSystem>().Track(this);}
  }
  public override void OnGameTick(float dt){
