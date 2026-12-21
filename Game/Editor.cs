@@ -86,7 +86,7 @@ internal sealed class Editor:GuiDialog {
     if(n==selected||(moving&&drop==n))ComponentIcons.Highlight(c,B(b.fixedX,b.fixedY,b.fixedWidth,b.fixedHeight),moving&&drop==n);
    }
    c.AddStaticText("COMPONENTS",font,B(630,90,340,26)).AddStaticText("Drag a component onto a grid cell.",font,B(630,120,350,28));
-   int k=0;foreach(var definition in WizardryMod.Registry.All.Where(d=>Research.Rank(capi.World.Player.Entity.WatchedAttributes,d.Id)>0)){
+   int k=0;foreach(var definition in WizardryMod.Registry.All.Where(d=>!state.Scribe||Research.Rank(capi.World.Player.Entity.WatchedAttributes,d.Id)>0)){
     var id=definition.Id;int index=k++;var b=B(630+(index%7)*49,162+(index/7)*49,45,45);palette[id]=b;
     bool icon=ComponentIcons.Has(id);
     c.AddSmallButton(icon?"":Title(id),()=>true,b);

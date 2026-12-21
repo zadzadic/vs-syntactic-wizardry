@@ -35,30 +35,30 @@ jobs:
       - name: Compile and package
         run: bash build.sh
       - name: Package development source
-        run: git archive --format=zip --output=dist/vs_syntactic_wizardry_0.86-development.zip HEAD
+        run: git archive --format=zip --output=dist/vs_syntactic_wizardry_0.87-development.zip HEAD
       - name: Upload development source
         uses: actions/upload-artifact@v4
         with:
-          name: vs_syntactic_wizardry_0.86-development
-          path: dist/vs_syntactic_wizardry_0.86-development.zip
+          name: vs_syntactic_wizardry_0.87-development
+          path: dist/vs_syntactic_wizardry_0.87-development.zip
           if-no-files-found: error
       - name: Upload installable mod
         uses: actions/upload-artifact@v4
         with:
-          name: vs_syntactic_wizardry_0.86-mod
-          path: dist/vs_syntactic_wizardry_0.86-mod.zip
+          name: vs_syntactic_wizardry_0.87-mod
+          path: dist/vs_syntactic_wizardry_0.87-mod.zip
           if-no-files-found: error
       - name: Publish direct installable ZIP
         if: github.event_name == 'push' && github.ref == 'refs/heads/axialcore'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          tag="v0.0.86-axialcore"
+          tag="v0.0.87-axialcore"
           if gh release view "$tag" >/dev/null 2>&1; then
             git push origin "$GITHUB_SHA:refs/tags/$tag" --force
-            gh release upload "$tag" --clobber dist/vs_syntactic_wizardry_0.86-mod.zip dist/vs_syntactic_wizardry_0.86-development.zip
-            gh release edit "$tag" --notes "Add 0.33 mana per point of Potence."
+            gh release upload "$tag" --clobber dist/vs_syntactic_wizardry_0.87-mod.zip dist/vs_syntactic_wizardry_0.87-development.zip
+            gh release edit "$tag" --notes "Allow all components in the debug wand editor."
           else
-            gh release create "$tag" --target "$GITHUB_SHA" --title "Vintage Story v0.86" --notes "Cap casting cooldown at one second and allow normal repeat casting." --prerelease dist/vs_syntactic_wizardry_0.86-mod.zip dist/vs_syntactic_wizardry_0.86-development.zip
+            gh release create "$tag" --target "$GITHUB_SHA" --title "Vintage Story v0.87" --notes "Cap casting cooldown at one second and allow normal repeat casting." --prerelease dist/vs_syntactic_wizardry_0.87-mod.zip dist/vs_syntactic_wizardry_0.87-development.zip
           fi
 
