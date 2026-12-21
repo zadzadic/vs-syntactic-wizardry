@@ -6,12 +6,12 @@
     "Proxpero"
   ],
   "description": "Vintage Story spellcasting port: spatial Shapes.",
-  "version": "0.0.72",
+  "version": "0.0.73",
   "side": "Universal",
   "requiredOnClient": true,
   "requiredOnServer": true,
   "dependencies": {
     "game": "1.22.7"
   },
-  "networkVersion": "0.0.72"
+  "networkVersion": "0.0.73"
 }

@@ -27,7 +27,7 @@ public sealed class DimensionalAnchorSystem : ModSystem
         api.ChatCommands.GetOrCreate("sw")
             .WithDescription("Syntactic Wizardry administrator commands")
             .RequiresPrivilege(Privilege.controlserver)
-            .HandleWith(args => TextCommandResult.Success("Use /sw testlightning while aiming at a block."))
+            .HandleWith(args => TextCommandResult.Success("Use /sw lore <amount>, /sw insight <amount>, /sw levelup, or /sw testlightning."))
             .BeginSubCommand("testlightning")
             .WithDescription("Spawn vanilla lightning at the selected block")
             .RequiresPrivilege(Privilege.controlserver)
