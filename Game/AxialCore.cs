@@ -44,6 +44,7 @@ public sealed class BlockAxialCore : Block {
  }
 
  public override bool OnBlockInteractStart(IWorldAccessor world, IPlayer byPlayer, BlockSelection blockSel) {
+  if(world.Api.Side==EnumAppSide.Server && byPlayer is Vintagestory.API.Server.IServerPlayer sp)world.Api.ModLoader.GetModSystem<WizardryMod>().OpenResearch(sp,blockSel.Position);
   if(world.Api is ICoreClientAPI capi && byPlayer.PlayerUID == capi.World.Player.PlayerUID) {
    if(dialog?.IsOpened() == true) return true;
    dialog = new AxialResearchDialog(capi);
@@ -55,15 +56,31 @@ public sealed class BlockAxialCore : Block {
 internal sealed class AxialResearchDialog : GuiDialog {
  public override string ToggleKeyCombinationCode => null!;
  public override bool UnregisterOnClose => true;
- internal AxialResearchDialog(ICoreClientAPI api):base(api) {
+ private string snapshot="";
+ internal AxialResearchDialog(ICoreClientAPI api):base(api){Build();}
+ private string Snapshot(){var a=capi.World.Player.Entity.WatchedAttributes;return $"{Research.Level(a)}/{Research.Lore(a)}/{Research.Insight(a)}:"+string.Join(",",Research.Nodes.Where(n=>Research.Known(a,n)).Select(n=>n.Id));}
+ public override void OnRenderGUI(float dt){if(snapshot!=Snapshot())Build();base.OnRenderGUI(dt);}
+ private void Build(){
+  snapshot=Snapshot();var a=capi.World.Player.Entity.WatchedAttributes;
+  SingleComposer?.Dispose();
   var bounds=ElementStdBounds.AutosizedMainDialog.WithAlignment(EnumDialogArea.CenterMiddle);
-  SingleComposer=api.Gui.CreateCompo("sw-axial-research",bounds)
-   .AddShadedDialogBG(ElementBounds.Fixed(0,0,640,390))
+  var c=capi.Gui.CreateCompo("sw-axial-research",bounds)
+   .AddShadedDialogBG(ElementBounds.Fixed(0,0,1050,650))
    .AddDialogTitleBar("Axial Core — Research",()=>TryClose())
-   .AddStaticText("Available research",CairoFont.WhiteSmallText(),ElementBounds.Fixed(20,48,240,30))
-   .AddStaticText("No research available.",CairoFont.WhiteSmallText(),ElementBounds.Fixed(20,90,240,30))
-   .AddStaticText("Research details",CairoFont.WhiteSmallText(),ElementBounds.Fixed(280,48,340,30))
-   .AddStaticText("Select a research entry to view its details.",CairoFont.WhiteSmallText(),ElementBounds.Fixed(280,90,340,60))
-   .Compose();
+   .AddStaticText($"Magic Level: {Research.Level(a)}     Lore: {Research.Lore(a)} / {Research.Needed(a)}     Insight: {Research.Insight(a)}",CairoFont.WhiteSmallText(),ElementBounds.Fixed(20,45,1000,30));
+  string[] titles={"Shapes","Effects","Modifiers"};
+  for(int branch=0;branch<3;branch++){
+   int x=20+branch*345,y=110;
+   c.AddStaticText(titles[branch],CairoFont.WhiteSmallText(),ElementBounds.Fixed(x,80,330,25));
+   foreach(var n in Research.Nodes.Where(n=>n.Branch==branch)){
+    bool known=Research.Known(a,n),buy=Research.CanBuy(a,n);
+    var parent=Research.Nodes.FirstOrDefault(p=>p.Id==n.Parent);
+    string status=known?"Learned":buy?"1 Insight":"Locked";
+    c.AddSmallButton(n.Name+" — "+status,()=>{if(buy)capi.ModLoader.GetModSystem<WizardryMod>().RequestResearch(n.Id);return true;},ElementBounds.Fixed(x,y,325,23));
+    if(parent!=null)c.AddStaticText("Requires: "+parent.Name,CairoFont.WhiteSmallText(),ElementBounds.Fixed(x+8,y+23,320,16));
+    y+=35;
+   }
+  }
+  SingleComposer=c.Compose();
  }
 }
