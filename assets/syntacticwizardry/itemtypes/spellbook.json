@@ -19,5 +19,6 @@
     "paper": {
       "base": "syntacticwizardry:item/spellbook-paper"
     }
-  }
+  },
+  "class": "WizardrySpellbook"
 }
