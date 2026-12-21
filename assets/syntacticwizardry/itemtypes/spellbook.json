@@ -1,0 +1,12 @@
+{
+  "code": "spellbook",
+  "maxstacksize": 1,
+  "texture": {
+    "base": "syntacticwizardry:item/spellbook"
+  },
+  "creativeinventory": {
+    "general": [
+      "*"
+    ]
+  }
+}
