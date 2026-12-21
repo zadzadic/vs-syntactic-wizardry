@@ -260,6 +260,34 @@ var arcMid = ElectricArcGeometry.Path(2);
 Check(arcMid.Zip(arcFirst.Zip(arcNext,(a,b)=>(a+b)*.5f),(a,b)=>Math.Abs(a-b)<.00001f).All(x=>x),"arc smooth interpolation midpoint");
 Check(arcFirst.SequenceEqual(ElectricArcGeometry.Path(ElectricArcGeometry.FrameCount)),"arc closes loop");
 Check(ElectricArcGeometry.FrameAt(0,0)==0 && ElectricArcGeometry.FrameAt(.07,0)==4,"arc animation at 15 shapes per second");
+// Saved Forge recipes keep their position and quantities when names/codes are repaired.
+var legacyMaterials=new[]{
+ new MaterialRequirement("Clay brick",new[]{"game:claybrick-burned"},3),
+ new MaterialRequirement("Linen",new[]{"game:linen-normal"},2),
+ new MaterialRequirement("Magnetite",new[]{"game:ore-magnetite"},1),
+ new MaterialRequirement("Lapis lazuli",new[]{"game:gem-lapislazuli"},4),
+ new MaterialRequirement("Obsidian",new[]{"game:stone-obsidian"},5),
+ new MaterialRequirement("Wooden axle",new[]{"game:woodenaxle-ew"},6),
+ new MaterialRequirement("Sulfur",new[]{"game:ore-sulfur"},7),
+ new MaterialRequirement("Bronze pickaxe (any alloy)",new[]{"game:pickaxe-tinbronze"},1)
+};
+var repairedMaterials=legacyMaterials.Select(SpellMaterials.Normalize).ToArray();
+Check(repairedMaterials.Select(m=>m.Quantity).SequenceEqual(legacyMaterials.Select(m=>m.Quantity)),"saved material quantities and order survive repair");
+Check(repairedMaterials[0].Codes.Contains("game:burnedbrick-red")&&repairedMaterials[0].Codes.Contains("game:burnedbrick-fire"),"fired brick variants replace invalid aliases");
+Check(repairedMaterials[1].Name=="Linen (Normal stitches)"&&repairedMaterials[1].Codes.Contains("game:linen-normal-down"),"saved linen resolves to the craftable block");
+Check(repairedMaterials[2].Name=="Nugget (Magnetite)"&&repairedMaterials[2].Codes.SequenceEqual(new[]{"game:nugget-magnetite"}),"Homing names the accepted magnetite nugget");
+Check(repairedMaterials[3].Name=="Rough lapis lazuli"&&repairedMaterials[3].Codes.SequenceEqual(new[]{"game:ore-lapislazuli"}),"lapis uses its actual game name and code");
+Check(repairedMaterials[4].Name=="Obsidian stone","obsidian uses its actual game name");
+Check(repairedMaterials[5].Codes.Contains("game:woodenaxle-we")&&!repairedMaterials[5].Codes.Contains("game:woodenaxle-ew"),"axle east-west orientation is we");
+Check(repairedMaterials[6].Name=="Powdered sulfur"&&repairedMaterials[6].Codes.SequenceEqual(new[]{"game:powder-sulfur"}),"previous sulfur repair remains supported");
+foreach(var material in repairedMaterials){var again=SpellMaterials.Normalize(material);Check(again.Name==material.Name&&again.Quantity==material.Quantity&&again.Codes.SequenceEqual(material.Codes),"material repair is idempotent");}
+var materialRegistry=new Registry();
+var combinedBill=SpellMaterials.Calculate(materialRegistry,new Spell{Cells=new(){new(){Id="damage",Settings=new(){{"potence",3}}},new(){Id="damage",Settings=new(){{"potence",2}}},new(){Id="storage",Settings=new(){{"potence",1}}}}});
+Check(combinedBill.Single(m=>m.Name=="Obsidian stone").Quantity==2&&combinedBill.Single(m=>m.Name=="Rusty gear").Quantity==6,"renaming preserves material aggregation and Potence costs");
+foreach(var definition in materialRegistry.All){
+ var bill=SpellMaterials.Calculate(materialRegistry,new Spell{Cells=new(){new(){Id=definition.Id}}});
+ foreach(var material in bill){var normalized=SpellMaterials.Normalize(material);Check(normalized.Name==material.Name&&normalized.Codes.SequenceEqual(material.Codes),"new recipes already use canonical material names and codes");}
+}
 Console.WriteLine("Core tests passed");
 class Fake:ISpellWorld {
  public int TempCalls,TempMilliseconds; public BlockOrigin? TempSource;
